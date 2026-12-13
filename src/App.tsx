@@ -1,0 +1,49 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { useAuth } from './lib/auth'
+import Login from './pages/Login'
+import Layout from './components/Layout'
+import AthleteHome from './pages/athlete/Home'
+import AthleteProgress from './pages/athlete/Progress'
+import AdminDashboard from './pages/admin/Dashboard'
+import AdminAthletes from './pages/admin/Athletes'
+import AdminAthleteDetail from './pages/admin/AthleteDetail'
+import AdminEntry from './pages/admin/Entry'
+import AdminMatches from './pages/admin/Matches'
+import Logo from './components/Logo'
+
+export default function App() {
+  const { session, profile, loading } = useAuth()
+
+  if (loading) return (
+    <div className="min-h-screen grid place-items-center bg-navy-950"><Logo className="w-16 h-16 animate-pulse" /></div>
+  )
+  if (!session) return <Login />
+  if (!profile) return (
+    <div className="min-h-screen grid place-items-center p-6 text-center">
+      <div className="card max-w-sm">Profilo non trovato. Contatta il preparatore.</div>
+    </div>
+  )
+
+  if (profile.role === 'admin') return (
+    <Layout admin>
+      <Routes>
+        <Route path="/" element={<AdminDashboard />} />
+        <Route path="/atlete" element={<AdminAthletes />} />
+        <Route path="/atlete/:id" element={<AdminAthleteDetail />} />
+        <Route path="/inserisci" element={<AdminEntry />} />
+        <Route path="/partite" element={<AdminMatches />} />
+        <Route path="*" element={<Navigate to="/" />} />
+      </Routes>
+    </Layout>
+  )
+
+  return (
+    <Layout>
+      <Routes>
+        <Route path="/" element={<AthleteHome />} />
+        <Route path="/progressi" element={<AthleteProgress />} />
+        <Route path="*" element={<Navigate to="/" />} />
+      </Routes>
+    </Layout>
+  )
+}
