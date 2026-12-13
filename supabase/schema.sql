@@ -232,3 +232,10 @@ end $$;
 create index if not exists session_logs_date on public.session_logs (date);
 create index if not exists wellness_date on public.wellness (date);
 create index if not exists test_results_athlete on public.test_results (athlete_id);
+
+-- =========================================================
+-- Permessi per le API (necessari se il progetto non espone in automatico le nuove tabelle)
+-- =========================================================
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;

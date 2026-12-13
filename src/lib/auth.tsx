@@ -6,6 +6,7 @@ import type { Profile } from './types'
 interface AuthCtx {
   session: Session | null
   profile: Profile | null
+  profileError: string | null
   loading: boolean
   signIn: (username: string, code: string) => Promise<string | null>
   signOut: () => Promise<void>
@@ -16,6 +17,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
+  const [profileError, setProfileError] = useState<string | null>(null)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); if (!data.session) setLoading(false) })
@@ -27,7 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!session) { setProfile(null); return }
     setLoading(true)
     supabase.from('profiles').select('*').eq('id', session.user.id).single()
-      .then(({ data }) => { setProfile(data as Profile | null); setLoading(false) })
+      .then(({ data, error }) => { setProfile(data as Profile | null); setProfileError(error ? `${error.code ?? ''} ${error.message}` : null); setLoading(false) })
   }, [session])
 
   const signIn = async (username: string, code: string) => {
@@ -36,6 +38,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
   const signOut = async () => { await supabase.auth.signOut() }
 
-  return <Ctx.Provider value={{ session, profile, loading, signIn, signOut }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ session, profile, profileError, loading, signIn, signOut }}>{children}</Ctx.Provider>
 }
 export const useAuth = () => useContext(Ctx)
