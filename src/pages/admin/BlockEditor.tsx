@@ -246,27 +246,27 @@ function Assign({ blockId }: { blockId: string }) {
     supabase.from('block_assignments').select('athlete_id').eq('block_id', blockId)
       .then(({ data }) => setSel(new Set((data ?? []).map((r) => r.athlete_id))))
   }, [blockId])
-  const toggle = (id: string) => { const s = new Set(sel); if (s.has(id)) s.delete(id); else s.add(id); setSel(s); setMsg('') }
-  const save = async () => {
-    await supabase.from('block_assignments').delete().eq('block_id', blockId)
-    if (sel.size) {
-      const { error } = await supabase.from('block_assignments').insert([...sel].map((a) => ({ block_id: blockId, athlete_id: a })))
-      if (error) { setMsg('Errore: ' + error.message); return }
-    }
-    setMsg(`✓ Scheda assegnata a ${sel.size} atlete`)
+  // salvataggio immediato a ogni tocco
+  const apply = async (next: Set<string>) => {
+    const added = [...next].filter((x) => !sel.has(x)), removed = [...sel].filter((x) => !next.has(x))
+    setSel(next); setMsg('Salvataggio…')
+    if (removed.length) { const { error } = await supabase.from('block_assignments').delete().eq('block_id', blockId).in('athlete_id', removed); if (error) { setMsg('Errore: ' + error.message); return } }
+    if (added.length) { const { error } = await supabase.from('block_assignments').insert(added.map((a) => ({ block_id: blockId, athlete_id: a }))); if (error) { setMsg('Errore: ' + error.message); return } }
+    setMsg(`✓ Salvato · assegnata a ${next.size} atlete`)
   }
+  const toggle = (id: string) => { const s = new Set(sel); if (s.has(id)) s.delete(id); else s.add(id); apply(s) }
   const byPos = athletes.reduce<Record<string, typeof athletes>>((acc, a) => { const k = a.position ?? 'senza ruolo'; (acc[k] ??= []).push(a); return acc }, {})
   return (
     <div className="card space-y-4">
       <div className="flex gap-2">
-        <button className="btn-ghost !py-1.5 text-sm" onClick={() => setSel(new Set(athletes.map((a) => a.id)))}>Seleziona tutte</button>
-        <button className="btn-ghost !py-1.5 text-sm" onClick={() => setSel(new Set())}>Nessuna</button>
+        <button className="btn-ghost !py-1.5 text-sm" onClick={() => apply(new Set(athletes.map((a) => a.id)))}>Seleziona tutte</button>
+        <button className="btn-ghost !py-1.5 text-sm" onClick={() => apply(new Set())}>Nessuna</button>
       </div>
       {Object.entries(byPos).map(([pos, list]) => (
         <div key={pos}>
           <div className="flex items-center gap-2 mb-1">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">{pos}</h3>
-            <button className="text-xs text-sky-brand" onClick={() => setSel(new Set([...sel, ...list.map((a) => a.id)]))}>+ tutte</button>
+            <button className="text-xs text-sky-brand" onClick={() => apply(new Set([...sel, ...list.map((a) => a.id)]))}>+ tutte</button>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
             {list.map((a) => (
@@ -278,7 +278,7 @@ function Assign({ blockId }: { blockId: string }) {
           </div>
         </div>
       ))}
-      <div className="flex items-center gap-3"><button className="btn-accent" onClick={save}>Salva assegnazione</button><span className="text-sm text-emerald-600">{msg}</span></div>
+      <p className="text-sm text-emerald-600 h-5">{msg || 'Le modifiche si salvano da sole.'}</p>
     </div>
   )
 }

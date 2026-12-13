@@ -3,11 +3,12 @@ import { supabase } from '../lib/supabase'
 import { addDays, fmt, mondayOf, today } from '../lib/dates'
 import { sessionLoad, weeklyMetrics, wellnessZ } from '../lib/metrics'
 import type { SessionLog, Wellness } from '../lib/types'
-import { MonotonyStrainChart, WeeklyLoadChart, WellnessChart } from './Charts'
+import { MonotonyStrainChart, WeeklyLoadChart, WellnessChart, type TeamWeek } from './Charts'
 
 export default function AthleteCharts({ athleteId, weeks = 12 }: { athleteId: string; weeks?: number }) {
   const [logs, setLogs] = useState<SessionLog[]>([])
   const [well, setWell] = useState<Wellness[]>([])
+  const [team, setTeam] = useState<TeamWeek[] | undefined>(undefined)
   const to = mondayOf(today())
   const from = addDays(to, -7 * (weeks - 1))
 
@@ -16,7 +17,9 @@ export default function AthleteCharts({ athleteId, weeks = 12 }: { athleteId: st
       .then(({ data }) => setLogs((data ?? []) as SessionLog[]))
     supabase.from('wellness').select('*').eq('athlete_id', athleteId).order('date')
       .then(({ data }) => setWell((data ?? []) as Wellness[]))
-  }, [athleteId, from])
+    supabase.rpc('team_weekly_load', { p_from: from, p_to: addDays(to, 6) })
+      .then(({ data, error }) => setTeam(error ? undefined : ((data ?? []) as TeamWeek[]).map((t) => ({ ...t, avg_total: Number(t.avg_total), avg_weights: Number(t.avg_weights) }))))
+  }, [athleteId, from, to])
 
   const total = weeklyMetrics(logs, 'total', from, to)
   const weights = weeklyMetrics(logs, 'weights', from, to)
@@ -26,13 +29,14 @@ export default function AthleteCharts({ athleteId, weeks = 12 }: { athleteId: st
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-3 gap-3">
-        <Stat label="Carico settimana" value={last?.load ?? 0} unit="UA" />
+        <Stat label="Carico settimana" value={last?.load ?? 0} unit="UA" sub={team?.find((t) => t.week === last?.week) ? `squadra ${team.find((t) => t.week === last?.week)!.avg_total}` : undefined} />
         <Stat label="Monotonia" value={last?.monotony ?? '–'} />
         <Stat label="Strain" value={last?.strain ?? '–'} />
       </div>
       <div className="card">
-        <h3 className="font-semibold text-navy-900 mb-2">Carico settimanale (sRPE)</h3>
-        <WeeklyLoadChart total={total} weights={weights} />
+        <h3 className="font-semibold text-navy-900">Carico settimanale (sRPE)</h3>
+        {team && <p className="text-xs text-slate-500 mb-2">La linea tratteggiata è la media della squadra.</p>}
+        <WeeklyLoadChart total={total} weights={weights} team={team} />
       </div>
       <div className="card">
         <h3 className="font-semibold text-navy-900">Monotonia e strain</h3>
@@ -64,11 +68,12 @@ export default function AthleteCharts({ athleteId, weeks = 12 }: { athleteId: st
   )
 }
 
-function Stat({ label, value, unit }: { label: string; value: number | string; unit?: string }) {
+function Stat({ label, value, unit, sub }: { label: string; value: number | string; unit?: string; sub?: string }) {
   return (
     <div className="card !p-3">
       <div className="text-[11px] uppercase tracking-wide text-slate-500">{label}</div>
       <div className="text-xl font-extrabold text-navy-900">{value}<span className="text-xs font-medium text-slate-400 ml-1">{unit}</span></div>
+      {sub && <div className="text-[11px] text-slate-400">{sub}</div>}
     </div>
   )
 }
