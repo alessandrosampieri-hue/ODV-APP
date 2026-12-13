@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../lib/auth'
 import { supabase } from '../../lib/supabase'
-import { addDays, fmt, mondayOf, today, weekdayName } from '../../lib/dates'
+import { addDays, fmt, mondayOf, today, weekday, weekdayName } from '../../lib/dates'
 import SessionForm from '../../components/SessionForm'
 import WellnessForm from '../../components/WellnessForm'
 import type { Match } from '../../lib/types'
@@ -14,6 +14,7 @@ export default function AthleteHome() {
   const [wellnessDone, setWellnessDone] = useState<boolean | null>(null)
   const [nextMatch, setNextMatch] = useState<Match | null>(null)
   const monday = mondayOf(t)
+  const isMonday = weekday(t) === 1 // il wellness si compila solo il lunedì
 
   useEffect(() => {
     if (!profile) return
@@ -47,7 +48,7 @@ export default function AthleteHome() {
         </Link>
       )}
 
-      {wellnessDone === false && (
+      {isMonday && wellnessDone === false && (
         <WellnessForm athleteId={profile.id} date={monday} enteredBy={profile.id} onSaved={() => setWellnessDone(true)} />
       )}
 
@@ -65,7 +66,7 @@ export default function AthleteHome() {
 
       <SessionForm athleteId={profile.id} date={date} enteredBy={profile.id} />
 
-      {wellnessDone && (
+      {isMonday && wellnessDone && (
         <details className="card">
           <summary className="cursor-pointer font-semibold text-navy-900">Wellness di questa settimana ✓ <span className="text-sm font-normal text-slate-400">(modifica)</span></summary>
           <div className="mt-4"><WellnessForm athleteId={profile.id} date={monday} enteredBy={profile.id} compact /></div>
