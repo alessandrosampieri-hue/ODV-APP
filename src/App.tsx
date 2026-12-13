@@ -9,6 +9,10 @@ import AdminAthletes from './pages/admin/Athletes'
 import AdminAthleteDetail from './pages/admin/AthleteDetail'
 import AdminEntry from './pages/admin/Entry'
 import AdminMatches from './pages/admin/Matches'
+import AdminBlocks from './pages/admin/Blocks'
+import BlockEditor from './pages/admin/BlockEditor'
+import AdminAthleteWorkout from './pages/admin/AthleteWorkout'
+import AthleteWorkout from './pages/athlete/Workout'
 import Logo from './components/Logo'
 
 export default function App() {
@@ -34,6 +38,10 @@ export default function App() {
         <Route path="/atlete/:id" element={<AdminAthleteDetail />} />
         <Route path="/inserisci" element={<AdminEntry />} />
         <Route path="/partite" element={<AdminMatches />} />
+        <Route path="/schede" element={<AdminBlocks />} />
+        <Route path="/schede/:id" element={<BlockEditor />} />
+        <Route path="/atlete/:id/scheda" element={<AdminAthleteWorkout />} />
+        <Route path="/atlete/:id/scheda/:blockId" element={<AdminAthleteWorkout />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </Layout>
@@ -43,6 +51,7 @@ export default function App() {
     <Layout>
       <Routes>
         <Route path="/" element={<AthleteHome />} />
+        <Route path="/scheda" element={<AthleteWorkout />} />
         <Route path="/progressi" element={<AthleteProgress />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>

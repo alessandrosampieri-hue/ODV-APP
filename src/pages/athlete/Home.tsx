@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../lib/auth'
 import { supabase } from '../../lib/supabase'
 import { addDays, fmt, mondayOf, today, weekdayName } from '../../lib/dates'
@@ -36,6 +37,14 @@ export default function AthleteHome() {
           </div>
           <div className="text-right text-sm"><div className="font-semibold">{weekdayName(nextMatch.date)}</div><div className="text-white/70">{fmt(nextMatch.date)}</div></div>
         </div>
+      )}
+
+      {(weekdayName(t) === 'lunedì' || weekdayName(t) === 'giovedì') && (
+        <Link to="/scheda" className="card flex items-center gap-3 bg-gradient-to-r from-sky-soft to-white">
+          <div className="text-2xl">📋</div>
+          <div className="flex-1"><div className="font-bold text-navy-900">Scheda di oggi</div><div className="text-sm text-slate-500">Esercizi, serie e pesi da segnare</div></div>
+          <span className="text-rosa font-bold">›</span>
+        </Link>
       )}
 
       {wellnessDone === false && (

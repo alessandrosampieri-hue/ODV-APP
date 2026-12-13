@@ -12,6 +12,7 @@ const I = {
   team: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8',
   plus: 'M12 5v14M5 12h14',
   cal: 'M3 7h18M7 3v4M17 3v4M4 5h16v15H4z',
+  list: 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
 }
 
 export default function Layout({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
@@ -20,11 +21,13 @@ export default function Layout({ children, admin = false }: { children: ReactNod
     ? [
         { to: '/', label: 'Squadra', icon: I.home },
         { to: '/atlete', label: 'Atlete', icon: I.team },
+        { to: '/schede', label: 'Schede', icon: I.list },
         { to: '/inserisci', label: 'Inserisci', icon: I.plus },
         { to: '/partite', label: 'Partite', icon: I.cal },
       ]
     : [
         { to: '/', label: 'Oggi', icon: I.home },
+        { to: '/scheda', label: 'Scheda', icon: I.list },
         { to: '/progressi', label: 'Progressi', icon: I.chart },
       ]
   const first = profile?.full_name?.split(' ')[0] || profile?.username
@@ -40,7 +43,7 @@ export default function Layout({ children, admin = false }: { children: ReactNod
           </div>
           <nav className="hidden md:flex gap-1">
             {items.map((it) => (
-              <NavLink key={it.to} to={it.to} end
+              <NavLink key={it.to} to={it.to} end={it.to === '/'}
                 className={({ isActive }) => `px-3 py-1.5 rounded-lg text-sm font-medium ${isActive ? 'bg-white/15' : 'text-white/70 hover:text-white'}`}>
                 {it.label}
               </NavLink>
@@ -54,7 +57,7 @@ export default function Layout({ children, admin = false }: { children: ReactNod
       <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-slate-200 pb-[env(safe-area-inset-bottom)]">
         <div className="flex">
           {items.map((it) => (
-            <NavLink key={it.to} to={it.to} end
+            <NavLink key={it.to} to={it.to} end={it.to === '/'}
               className={({ isActive }) => `flex-1 flex flex-col items-center py-2 text-[11px] font-medium ${isActive ? 'text-rosa' : 'text-slate-500'}`}>
               <Icon d={it.icon} />{it.label}
             </NavLink>

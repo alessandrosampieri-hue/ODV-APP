@@ -11,6 +11,9 @@ RPE di seduta (pesi e totale), wellness del lunedì, calendario partite, dashboa
    (le atlete le crei solo tu dall'app).
 3. Il tuo utente admin: segui le istruzioni in `supabase/admin_setup.sql`.
 
+### 1b. Aggiornamenti del database
+Esegui, in ordine e una sola volta, i file `supabase/migration_00X_*.sql` nel SQL Editor.
+
 ### 2. Funzione per creare le atlete
 1. Supabase → **Edge Functions** → Deploy a new function → **Via Editor**.
 2. Nome: `admin-users`. Incolla il contenuto di `supabase/functions/admin-users/index.ts` → Deploy.

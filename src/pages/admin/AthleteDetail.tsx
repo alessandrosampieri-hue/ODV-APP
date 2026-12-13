@@ -18,7 +18,10 @@ export default function AdminAthleteDetail() {
           <h1 className="text-2xl font-extrabold text-navy-900">{displayName(p)}</h1>
           <p className="text-sm text-slate-500">{p.position ?? 'ruolo non indicato'} · @{p.username}</p>
         </div>
-        <Link to={`/inserisci?atleta=${p.id}`} className="btn-primary !py-2 text-sm">+ Inserisci dati</Link>
+        <div className="flex gap-2">
+          <Link to={`/atlete/${p.id}/scheda`} className="btn-ghost !py-2 text-sm">Scheda</Link>
+          <Link to={`/inserisci?atleta=${p.id}`} className="btn-primary !py-2 text-sm">+ Inserisci dati</Link>
+        </div>
       </div>
       <AthleteCharts athleteId={p.id} weeks={16} />
     </div>

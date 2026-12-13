@@ -40,3 +40,52 @@ export interface Match {
   home: boolean
   notes: string | null
 }
+
+export interface Prescription { week: number; sets: string; reps: string; load: string }
+
+export interface Block {
+  id: string
+  name: string
+  phase: string | null
+  start_date: string
+  weeks: number
+}
+
+export interface BlockSession {
+  id: string
+  block_id: string
+  label: string
+  weekday: number
+  warmup: string | null
+  notes: string | null
+  sort: number
+}
+
+export interface BlockExercise {
+  id: string
+  block_session_id: string
+  section: string
+  sort: number
+  name: string
+  video_url: string | null
+  tut: string | null
+  intensity: string | null
+  rest: string | null
+  notes: string | null
+  has_load: boolean
+  prescriptions: Prescription[]
+}
+
+export interface ExerciseLog {
+  id?: string
+  athlete_id: string
+  block_exercise_id: string
+  week: number
+  sets: number | null
+  reps: string | null
+  load_kg: number | null
+  modified: boolean
+  reason: string | null
+  substitute_name: string | null
+  notes: string | null
+}
