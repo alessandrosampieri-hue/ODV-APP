@@ -41,7 +41,7 @@ export interface Match {
   notes: string | null
 }
 
-export interface Prescription { week: number; sets: string; reps: string; load: string }
+export interface Prescription { date: string; sets: string; reps: string; load: string }
 
 export interface Block {
   id: string
@@ -56,6 +56,7 @@ export interface BlockSession {
   block_id: string
   label: string
   weekday: number
+  dates: string[]
   warmup: string | null
   notes: string | null
   sort: number
@@ -80,7 +81,7 @@ export interface ExerciseLog {
   id?: string
   athlete_id: string
   block_exercise_id: string
-  week: number
+  session_date: string
   sets: number | null
   reps: string | null
   load_kg: number | null

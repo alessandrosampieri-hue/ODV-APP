@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { fmt } from '../../lib/dates'
-import { blockEnd, blockWeek, SECTIONS, sessionDate, uid, WEEKDAYS } from '../../lib/blocks'
+import CalendarPicker from '../../components/CalendarPicker'
+import { dateRange, defaultOccurrence, occurrences, SECTIONS, uid } from '../../lib/blocks'
 import { displayName, useAthletes } from '../../lib/useAthletes'
 import type { Block, BlockExercise, BlockSession, ExerciseLog, Prescription } from '../../lib/types'
 import { today } from '../../lib/dates'
@@ -21,6 +22,11 @@ export default function BlockEditor() {
   const [activeSes, setActiveSes] = useState<string>('')
   const [dirty, setDirty] = useState(false)
   const [msg, setMsg] = useState('')
+  const [matchDays, setMatchDays] = useState<Record<string, string>>({})
+  useEffect(() => {
+    supabase.from('matches').select('date, opponent').then(({ data }) =>
+      setMatchDays(Object.fromEntries((data ?? []).map((m) => [m.date, 'Partita vs ' + m.opponent]))))
+  }, [])
 
   const load = async () => {
     const { data: b } = await supabase.from('blocks').select('*').eq('id', id!).single()
@@ -37,18 +43,27 @@ export default function BlockEditor() {
   useEffect(() => { load() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!block) return null
-  const weeks = Array.from({ length: block.weeks }, (_, i) => i + 1)
-  const ensurePresc = (p: Prescription[]) => weeks.map((w) => p.find((x) => x.week === w) ?? { week: w, sets: '', reps: '', load: '' })
+  const sesOf = (e: BlockExercise) => sessions.find((x) => x.id === e.block_session_id)
+  /** una prescrizione per ogni data della seduta (quelle senza data, da una copia, si agganciano in ordine) */
+  const presc = (e: BlockExercise, dates = sesOf(e)?.dates ?? []): Prescription[] => {
+    const orphans = e.prescriptions.filter((p) => !p.date)
+    return [...dates].sort().map((d, i) => e.prescriptions.find((p) => p.date === d) ?? { ...(orphans[i] ?? { sets: '', reps: '', load: '' }), date: d })
+  }
 
   const touch = () => { setDirty(true); setMsg('') }
   const updBlock = (patch: Partial<Block>) => { setBlock({ ...block, ...patch }); touch() }
   const updSes = (sid: string, patch: Partial<BlockSession>) => { setSessions(sessions.map((s) => (s.id === sid ? { ...s, ...patch } : s))); touch() }
   const updEx = (eid: string, patch: Partial<BlockExercise>) => { setExercises(exercises.map((e) => (e.id === eid ? { ...e, ...patch } : e))); touch() }
-  const updPresc = (e: BlockExercise, week: number, patch: Partial<Prescription>) =>
-    updEx(e.id, { prescriptions: ensurePresc(e.prescriptions).map((p) => (p.week === week ? { ...p, ...patch } : p)) })
-  const copyWeek1 = (e: BlockExercise) => {
-    const p = ensurePresc(e.prescriptions); const w1 = p[0]
-    updEx(e.id, { prescriptions: p.map((x) => ({ ...w1, week: x.week })) })
+  const updPresc = (e: BlockExercise, date: string, patch: Partial<Prescription>) =>
+    updEx(e.id, { prescriptions: presc(e).map((p) => (p.date === date ? { ...p, ...patch } : p)) })
+  const copyFirst = (e: BlockExercise) => {
+    const p = presc(e); const f = p[0]
+    updEx(e.id, { prescriptions: p.map((x) => ({ ...f, date: x.date })) })
+  }
+  const setDates = (sid: string, dates: string[]) => {
+    // fissa le prescrizioni sulle date attuali prima di cambiarle, così non si spostano
+    setExercises(exercises.map((e) => (e.block_session_id === sid ? { ...e, prescriptions: [...presc(e), ...e.prescriptions.filter((p) => p.date && !(sesOf(e)?.dates ?? []).includes(p.date))] } : e)))
+    updSes(sid, { dates })
   }
 
   const sesExercises = exercises.filter((e) => e.block_session_id === activeSes).sort((a, b) => a.sort - b.sort)
@@ -57,7 +72,7 @@ export default function BlockEditor() {
     const last = sesExercises[sesExercises.length - 1]
     setExercises([...exercises, {
       id: uid(), block_session_id: activeSes, section: last?.section ?? 'Parte centrale', sort: (last?.sort ?? -1) + 1,
-      name: '', video_url: null, tut: null, intensity: null, rest: null, notes: null, has_load: true, prescriptions: ensurePresc([]),
+      name: '', video_url: null, tut: null, intensity: null, rest: null, notes: null, has_load: true, prescriptions: [],
     }]); touch()
   }
   const removeExercise = (e: BlockExercise) => {
@@ -72,7 +87,7 @@ export default function BlockEditor() {
     setExercises(exercises.map((x) => (sorts.has(x.id) ? { ...x, sort: sorts.get(x.id)! } : x))); touch()
   }
   const addSession = () => {
-    const s: BlockSession = { id: uid(), block_id: block.id, label: 'Nuova seduta', weekday: 3, warmup: null, notes: null, sort: sessions.length }
+    const s: BlockSession = { id: uid(), block_id: block.id, label: 'Nuova seduta', weekday: 1, dates: [], warmup: null, notes: null, sort: sessions.length }
     setSessions([...sessions, s]); setActiveSes(s.id); touch()
   }
   const removeSession = (s: BlockSession) => {
@@ -84,12 +99,13 @@ export default function BlockEditor() {
   const save = async () => {
     setMsg('Salvataggio…')
     const errs: string[] = []
-    const r1 = await supabase.from('blocks').update({ name: block.name, phase: block.phase, start_date: block.start_date, weeks: block.weeks }).eq('id', block.id)
+    const range = dateRange(sessions)
+    const r1 = await supabase.from('blocks').update({ name: block.name, phase: block.phase, start_date: range?.[0] ?? block.start_date, weeks: Math.max(1, ...sessions.map((x) => x.dates.length)) }).eq('id', block.id)
     if (r1.error) errs.push(r1.error.message)
     if (removedEx.length) { const r = await supabase.from('block_exercises').delete().in('id', removedEx); if (r.error) errs.push(r.error.message) }
     if (removedSes.length) { const r = await supabase.from('block_sessions').delete().in('id', removedSes); if (r.error) errs.push(r.error.message) }
     if (sessions.length) { const r = await supabase.from('block_sessions').upsert(sessions); if (r.error) errs.push(r.error.message) }
-    const ex = exercises.map((e) => ({ ...e, prescriptions: ensurePresc(e.prescriptions) }))
+    const ex = exercises.map((e) => ({ ...e, prescriptions: presc(e) }))
     if (ex.length) { const r = await supabase.from('block_exercises').upsert(ex); if (r.error) errs.push(r.error.message) }
     if (errs.length) { setMsg('Errore: ' + errs.join(' · ')); return }
     setRemovedEx([]); setRemovedSes([]); setDirty(false); setMsg('✓ Scheda salvata')
@@ -107,14 +123,10 @@ export default function BlockEditor() {
     <div className="space-y-4">
       <Link to="/schede" className="text-sm text-sky-brand">‹ Schede</Link>
 
-      <div className="card grid gap-3 md:grid-cols-4">
+      <div className="card grid gap-3 md:grid-cols-3">
         <div className="md:col-span-2"><label className="label">Nome</label><input className="input font-semibold" value={block.name} onChange={(e) => updBlock({ name: e.target.value })} /></div>
         <div><label className="label">Fase</label><input className="input" value={block.phase ?? ''} onChange={(e) => updBlock({ phase: e.target.value || null })} /></div>
-        <div className="grid grid-cols-2 gap-2">
-          <div><label className="label">Inizio</label><input type="date" className="input" value={block.start_date} onChange={(e) => updBlock({ start_date: e.target.value })} /></div>
-          <div><label className="label">Sett.</label><input type="number" min={1} max={8} className="input" value={block.weeks} onChange={(e) => updBlock({ weeks: +e.target.value })} /></div>
-        </div>
-        <p className="md:col-span-4 text-xs text-slate-500">Dal {fmt(block.start_date)} al {fmt(blockEnd(block))}</p>
+        <p className="md:col-span-3 text-xs text-slate-500">{(() => { const r = dateRange(sessions); return r ? `Sedute dal ${fmt(r[0])} al ${fmt(r[1])} · ${occurrences(sessions).length} in totale` : 'Nessuna data scelta: apri il calendario dentro ogni seduta.' })()}</p>
       </div>
 
       <div className="flex gap-1 bg-slate-100 p-1 rounded-xl">
@@ -137,12 +149,12 @@ export default function BlockEditor() {
 
           {ses && (
             <div className="card grid gap-3 md:grid-cols-3">
-              <div><label className="label">Nome seduta</label><input className="input" value={ses.label} onChange={(e) => updSes(ses.id, { label: e.target.value })} /></div>
-              <div><label className="label">Giorno</label>
-                <select className="input" value={ses.weekday} onChange={(e) => updSes(ses.id, { weekday: +e.target.value })}>
-                  {WEEKDAYS.map((d, i) => <option key={d} value={i + 1}>{d}</option>)}
-                </select></div>
+              <div className="md:col-span-2"><label className="label">Nome seduta</label><input className="input" value={ses.label} onChange={(e) => updSes(ses.id, { label: e.target.value })} /></div>
               <div className="flex items-end"><button className="text-sm text-slate-400 hover:text-rosa" onClick={() => removeSession(ses)}>Elimina seduta</button></div>
+              <div className="md:col-span-3">
+                <label className="label">Date in cui fare questa seduta ({ses.dates.length})</label>
+                <div className="max-w-sm"><CalendarPicker value={ses.dates} onChange={(d) => setDates(ses.id, d)} marks={matchDays} /></div>
+              </div>
               <div className="md:col-span-3"><label className="label">Riscaldamento (testo libero)</label>
                 <textarea className="input min-h-16" value={ses.warmup ?? ''} onChange={(e) => updSes(ses.id, { warmup: e.target.value })} placeholder="es. Mobilità caviglia con power loop, mobilità toracica, extrarotatori spalla…" /></div>
               <div className="md:col-span-3"><label className="label">Note per le atlete (sostituzioni per ruolo, indicazioni…)</label>
@@ -151,7 +163,7 @@ export default function BlockEditor() {
           )}
 
           {sesExercises.map((e, idx) => {
-            const presc = ensurePresc(e.prescriptions)
+            const pr = presc(e)
             const newSection = idx === 0 || sesExercises[idx - 1].section !== e.section
             return (
               <div key={e.id}>
@@ -178,24 +190,25 @@ export default function BlockEditor() {
                   <div className="overflow-x-auto">
                     <table className="text-sm">
                       <thead><tr className="text-xs text-slate-500">
-                        <th className="pr-2 text-left font-medium">Sett.</th>
-                        {presc.map((p) => <th key={p.week} className="px-1 font-medium">{p.week}</th>)}
+                        <th className="pr-2 text-left font-medium">Data</th>
+                        {pr.map((p) => <th key={p.date} className="px-1 font-medium">{fmt(p.date)}</th>)}
                       </tr></thead>
                       <tbody>
                         {([['sets', 'Serie'], ['reps', 'Rip.'], ['load', 'Carico']] as const).map(([k, lab]) => (
                           <tr key={k}>
                             <td className="pr-2 text-xs text-slate-500">{lab}</td>
-                            {presc.map((p) => (
-                              <td key={p.week} className="px-0.5 py-0.5">
+                            {pr.map((p) => (
+                              <td key={p.date} className="px-0.5 py-0.5">
                                 <input className="input !w-20 !px-2 !py-1 text-center" value={p[k]} placeholder={k === 'load' ? 'kg / note' : ''}
-                                  onChange={(ev) => updPresc(e, p.week, { [k]: ev.target.value })} />
+                                  onChange={(ev) => updPresc(e, p.date, { [k]: ev.target.value })} />
                               </td>
                             ))}
                           </tr>
                         ))}
                       </tbody>
                     </table>
-                    {block.weeks > 1 && <button className="text-xs text-sky-brand mt-1" onClick={() => copyWeek1(e)}>Copia settimana 1 su tutte</button>}
+                    {!pr.length && <p className="text-xs text-amber-600">Scegli prima le date della seduta: per ogni data potrai indicare serie, ripetizioni e carico.</p>}
+                    {pr.length > 1 && <button className="text-xs text-sky-brand mt-1" onClick={() => copyFirst(e)}>Copia la prima data su tutte</button>}
                   </div>
                   <div className="grid gap-2 md:grid-cols-2">
                     <input className="input !py-1.5 text-sm" placeholder="Note di esecuzione" value={e.notes ?? ''} onChange={(ev) => updEx(e.id, { notes: ev.target.value || null })} />
@@ -272,8 +285,9 @@ function Assign({ blockId }: { blockId: string }) {
 
 function Register({ block, sessions, exercises }: { block: Block; sessions: BlockSession[]; exercises: BlockExercise[] }) {
   const { athletes } = useAthletes()
-  const [week, setWeek] = useState(blockWeek(block, today()) ?? 1)
-  const [sesId, setSesId] = useState(sessions[0]?.id ?? '')
+  const occ = useMemo(() => occurrences(sessions), [sessions])
+  const [key, setKey] = useState(() => { const o = defaultOccurrence(occ, today()); return o ? `${o.session.id}|${o.date}` : '' })
+  const [sesId, date] = key.split('|')
   const [logs, setLogs] = useState<ExerciseLog[]>([])
   const [assigned, setAssigned] = useState<Set<string>>(new Set())
   const ex = useMemo(() => exercises.filter((e) => e.block_session_id === sesId).sort((a, b) => a.sort - b.sort), [exercises, sesId])
@@ -282,24 +296,22 @@ function Register({ block, sessions, exercises }: { block: Block; sessions: Bloc
     supabase.from('block_assignments').select('athlete_id').eq('block_id', block.id).then(({ data }) => setAssigned(new Set((data ?? []).map((r) => r.athlete_id))))
   }, [block.id])
   useEffect(() => {
-    if (!ex.length) { setLogs([]); return }
-    supabase.from('exercise_logs').select('*').eq('week', week).in('block_exercise_id', ex.map((e) => e.id))
+    if (!ex.length || !date) { setLogs([]); return }
+    supabase.from('exercise_logs').select('*').eq('session_date', date).in('block_exercise_id', ex.map((e) => e.id))
       .then(({ data }) => setLogs((data ?? []) as ExerciseLog[]))
-  }, [ex, week])
+  }, [ex, date])
 
   const list = athletes.filter((a) => assigned.has(a.id))
-  const ses = sessions.find((s) => s.id === sesId)
   const mods = logs.filter((l) => l.modified)
+  if (!occ.length) return <div className="card text-slate-500 text-sm">Nessuna data scelta per questa scheda.</div>
 
   return (
     <div className="space-y-4">
-      <div className="card flex flex-wrap gap-3 items-end">
-        <div><label className="label">Seduta</label>
-          <select className="input" value={sesId} onChange={(e) => setSesId(e.target.value)}>{sessions.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></div>
-        <div><label className="label">Settimana</label>
-          <select className="input" value={week} onChange={(e) => setWeek(+e.target.value)}>
-            {Array.from({ length: block.weeks }, (_, i) => i + 1).map((w) => <option key={w} value={w}>Sett. {w}{ses ? ` · ${fmt(sessionDate(block, ses, w))}` : ''}</option>)}
-          </select></div>
+      <div className="card">
+        <label className="label">Seduta</label>
+        <select className="input" value={key} onChange={(e) => setKey(e.target.value)}>
+          {occ.map((o) => <option key={o.session.id + o.date} value={`${o.session.id}|${o.date}`}>{fmt(o.date, { weekday: 'short', day: 'numeric', month: 'short' })} · {o.session.label}</option>)}
+        </select>
       </div>
 
       {mods.length > 0 && (
@@ -320,7 +332,7 @@ function Register({ block, sessions, exercises }: { block: Block; sessions: Bloc
           <tbody className="divide-y divide-slate-100">
             {list.map((a) => (
               <tr key={a.id}>
-                <td className="p-2 font-medium sticky left-0 bg-white"><Link className="text-navy-900" to={`/atlete/${a.id}/scheda/${block.id}?w=${week}&s=${sesId}`}>{displayName(a)}</Link></td>
+                <td className="p-2 font-medium sticky left-0 bg-white"><Link className="text-navy-900" to={`/atlete/${a.id}/scheda/${block.id}?d=${date}&s=${sesId}`}>{displayName(a)}</Link></td>
                 {ex.map((e) => {
                   const l = logs.find((x) => x.athlete_id === a.id && x.block_exercise_id === e.id)
                   return (

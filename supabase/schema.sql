@@ -115,7 +115,7 @@ create table if not exists public.blocks (
   name text not null,
   phase text,
   start_date date not null,
-  weeks smallint not null default 4 check (weeks between 1 and 8),
+  weeks smallint not null default 1,
   created_at timestamptz not null default now()
 );
 
@@ -123,7 +123,8 @@ create table if not exists public.block_sessions (
   id uuid primary key default gen_random_uuid(),
   block_id uuid not null references public.blocks(id) on delete cascade,
   label text not null,            -- es. 'A – Lunedì'
-  weekday smallint not null check (weekday between 1 and 7),
+  weekday smallint not null default 1 check (weekday between 1 and 7),
+  dates date[] not null default '{}',
   warmup text,
   notes text,
   sort smallint not null default 0
@@ -141,7 +142,7 @@ create table if not exists public.block_exercises (
   rest text,
   notes text,
   has_load boolean not null default true,
-  prescriptions jsonb not null default '[]'::jsonb,   -- [{week:1, sets:3, reps:"8", load:"", text:""}]
+  prescriptions jsonb not null default '[]'::jsonb,   -- [{date:"2026-01-12", sets:"3", reps:"8", load:""}]
   variants jsonb not null default '{}'::jsonb         -- {"libero":"...", "palleggiatrice":"..."}
 );
 
@@ -149,15 +150,18 @@ create table if not exists public.exercise_logs (
   id uuid primary key default gen_random_uuid(),
   athlete_id uuid not null references public.profiles(id) on delete cascade,
   block_exercise_id uuid not null references public.block_exercises(id) on delete cascade,
-  week smallint not null,
+  week smallint,
+  session_date date,
   sets smallint,
   reps text,
   load_kg numeric,
   substitute_name text,          -- solo admin
   notes text,
-  updated_at timestamptz not null default now(),
-  unique (athlete_id, block_exercise_id, week)
+  modified boolean not null default false,
+  reason text,
+  updated_at timestamptz not null default now()
 );
+create unique index if not exists exercise_logs_unique_date on public.exercise_logs (athlete_id, block_exercise_id, session_date);
 
 -- =========================================================
 -- SICUREZZA (Row Level Security)

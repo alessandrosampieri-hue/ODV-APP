@@ -14,7 +14,7 @@ export default function AdminAthleteWorkout() {
     <div className="space-y-3">
       <Link to={blockId ? `/schede/${blockId}` : `/atlete/${id}`} className="text-sm text-sky-brand">‹ Indietro</Link>
       {p && <h1 className="text-xl font-extrabold text-navy-900">Scheda di {displayName(p)}</h1>}
-      <WorkoutView athleteId={id!} isAdmin blockId={blockId} initialWeek={q.get('w') ? +q.get('w')! : undefined} initialSession={q.get('s') ?? undefined} />
+      <WorkoutView athleteId={id!} isAdmin blockId={blockId} initialDate={q.get('d') ?? undefined} initialSession={q.get('s') ?? undefined} />
     </div>
   )
 }

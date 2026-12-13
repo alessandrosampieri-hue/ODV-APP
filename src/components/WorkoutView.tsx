@@ -1,26 +1,26 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { fmt, fmtLong, today, weekday } from '../lib/dates'
-import { blockEnd, blockWeek, sessionDate } from '../lib/blocks'
+import { fmt, fmtLong, today } from '../lib/dates'
+import { dateRange, defaultOccurrence, occurrences } from '../lib/blocks'
 import type { Block, BlockExercise, BlockSession, ExerciseLog } from '../lib/types'
 
 interface Props {
   athleteId: string
   isAdmin?: boolean
   blockId?: string
-  initialWeek?: number
+  initialDate?: string
   initialSession?: string
 }
 
 type Draft = Pick<ExerciseLog, 'load_kg' | 'modified' | 'sets' | 'reps' | 'reason' | 'substitute_name' | 'notes'> & { touched?: boolean }
 
-export default function WorkoutView({ athleteId, isAdmin = false, blockId, initialWeek, initialSession }: Props) {
+export default function WorkoutView({ athleteId, isAdmin = false, blockId, initialDate, initialSession }: Props) {
   const [blocks, setBlocks] = useState<Block[]>([])
   const [block, setBlock] = useState<Block | null>(null)
   const [sessions, setSessions] = useState<BlockSession[]>([])
   const [exercises, setExercises] = useState<BlockExercise[]>([])
-  const [week, setWeek] = useState(1)
-  const [sesId, setSesId] = useState('')
+  const [key, setKey] = useState('')
+  const [ranges, setRanges] = useState<Record<string, [string, string] | null>>({})
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [status, setStatus] = useState('')
   const [loaded, setLoaded] = useState(false)
@@ -34,8 +34,13 @@ export default function WorkoutView({ athleteId, isAdmin = false, blockId, initi
       if (!ids.length) { setBlocks([]); setLoaded(true); return }
       const { data } = await supabase.from('blocks').select('*').in('id', ids).order('start_date', { ascending: false })
       const bs = (data ?? []) as Block[]
+      const { data: ss } = await supabase.from('block_sessions').select('*').in('block_id', ids)
+      const r: Record<string, [string, string] | null> = {}
+      for (const b of bs) r[b.id] = dateRange(((ss ?? []) as BlockSession[]).filter((x) => x.block_id === b.id))
+      setRanges(r)
+      bs.sort((a, b) => (r[b.id]?.[0] ?? '').localeCompare(r[a.id]?.[0] ?? ''))
       setBlocks(bs)
-      const pick = bs.find((b) => b.id === blockId) ?? bs.find((b) => b.start_date <= t && t <= blockEnd(b)) ?? bs.find((b) => b.start_date > t) ?? bs[0]
+      const pick = bs.find((b) => b.id === blockId) ?? bs.find((b) => r[b.id] && r[b.id]![0] <= t && t <= r[b.id]![1]) ?? [...bs].reverse().find((b) => r[b.id] && r[b.id]![0] > t) ?? bs[0]
       setBlock(pick ?? null)
       setLoaded(true)
     })()
@@ -48,30 +53,34 @@ export default function WorkoutView({ athleteId, isAdmin = false, blockId, initi
       const { data: ss } = await supabase.from('block_sessions').select('*').eq('block_id', block.id).order('sort')
       const s = (ss ?? []) as BlockSession[]
       setSessions(s)
-      const w = initialWeek ?? blockWeek(block, t) ?? (t < block.start_date ? 1 : block.weeks)
-      setWeek(w)
-      const todays = s.find((x) => x.weekday === weekday(t))
-      setSesId(initialSession && s.some((x) => x.id === initialSession) ? initialSession : todays?.id ?? s[0]?.id ?? '')
+      const occ = occurrences(s)
+      const init = occ.find((o) => o.session.id === initialSession && o.date === initialDate) ?? defaultOccurrence(occ, t)
+      setKey(init ? `${init.session.id}|${init.date}` : '')
       if (s.length) {
         const { data: ex } = await supabase.from('block_exercises').select('*').in('block_session_id', s.map((x) => x.id)).order('sort')
         setExercises((ex ?? []) as BlockExercise[])
       } else setExercises([])
     })()
-  }, [block, t, initialWeek, initialSession])
+  }, [block, t, initialDate, initialSession])
 
+  const occ = useMemo(() => occurrences(sessions), [sessions])
+  const [sesId, date] = key ? key.split('|') : ['', '']
+  const pos = occ.findIndex((o) => o.session.id === sesId && o.date === date)
+  const go = (i: number) => { const o = occ[i]; if (o) setKey(`${o.session.id}|${o.date}`) }
   const ex = useMemo(() => exercises.filter((e) => e.block_session_id === sesId).sort((a, b) => a.sort - b.sort), [exercises, sesId])
 
   // registrazioni esistenti
   useEffect(() => {
     setStatus('')
     if (!ex.length) { setDrafts({}); return }
-    supabase.from('exercise_logs').select('*').eq('athlete_id', athleteId).eq('week', week).in('block_exercise_id', ex.map((e) => e.id))
+    if (!date) { setDrafts({}); return }
+    supabase.from('exercise_logs').select('*').eq('athlete_id', athleteId).eq('session_date', date).in('block_exercise_id', ex.map((e) => e.id))
       .then(({ data }) => {
         const d: Record<string, Draft> = {}
         for (const l of (data ?? []) as ExerciseLog[]) d[l.block_exercise_id] = { ...l }
         setDrafts(d)
       })
-  }, [ex, week, athleteId])
+  }, [ex, date, athleteId])
 
   if (!loaded) return null
   if (!block) return (
@@ -81,7 +90,7 @@ export default function WorkoutView({ athleteId, isAdmin = false, blockId, initi
   )
 
   const ses = sessions.find((s) => s.id === sesId)
-  const date = ses ? sessionDate(block, ses, week) : null
+  const range = ranges[block.id]
   const get = (id: string): Draft => drafts[id] ?? { load_kg: null, modified: false, sets: null, reps: null, reason: null, substitute_name: null, notes: null }
   const upd = (id: string, patch: Partial<Draft>) => { setDrafts({ ...drafts, [id]: { ...get(id), ...patch, touched: true } }); setStatus('') }
 
@@ -89,7 +98,7 @@ export default function WorkoutView({ athleteId, isAdmin = false, blockId, initi
     const rows = ex.filter((e) => drafts[e.id]?.touched).map((e) => {
       const d = get(e.id)
       return {
-        athlete_id: athleteId, block_exercise_id: e.id, week,
+        athlete_id: athleteId, block_exercise_id: e.id, session_date: date,
         load_kg: d.load_kg, modified: d.modified,
         sets: d.modified ? d.sets : null, reps: d.modified ? d.reps : null, reason: d.modified ? d.reason : null,
         substitute_name: d.substitute_name, notes: d.notes,
@@ -97,7 +106,7 @@ export default function WorkoutView({ athleteId, isAdmin = false, blockId, initi
     })
     if (!rows.length) { setStatus('Niente di nuovo da salvare'); return }
     setStatus('Salvataggio…')
-    const { error } = await supabase.from('exercise_logs').upsert(rows, { onConflict: 'athlete_id,block_exercise_id,week' })
+    const { error } = await supabase.from('exercise_logs').upsert(rows, { onConflict: 'athlete_id,block_exercise_id,session_date' })
     if (error) { setStatus('Errore: ' + error.message); return }
     setDrafts(Object.fromEntries(Object.entries(drafts).map(([k, v]) => [k, { ...v, touched: false }])))
     setStatus('✓ Salvato')
@@ -116,28 +125,32 @@ export default function WorkoutView({ athleteId, isAdmin = false, blockId, initi
                 {blocks.map((b) => <option key={b.id} value={b.id} className="text-slate-900">{b.name}</option>)}
               </select>
             ) : <div className="font-bold text-lg">{block.name}</div>}
-            <div className="text-xs text-white/60">{fmt(block.start_date)} – {fmt(blockEnd(block))}</div>
+            {range && <div className="text-xs text-white/60">{range[0] === range[1] ? fmt(range[0]) : `${fmt(range[0])} – ${fmt(range[1])}`}</div>}
           </div>
           <div className="flex items-center gap-1 bg-white/10 rounded-xl p-1">
-            <button className="px-2 py-1 disabled:opacity-30" disabled={week <= 1} onClick={() => setWeek(week - 1)}>‹</button>
-            <span className="text-sm font-semibold w-14 text-center">Sett. {week}</span>
-            <button className="px-2 py-1 disabled:opacity-30" disabled={week >= block.weeks} onClick={() => setWeek(week + 1)}>›</button>
+            <button className="px-2 py-1 disabled:opacity-30" disabled={pos <= 0} onClick={() => go(pos - 1)}>‹</button>
+            <span className="text-sm font-semibold w-12 text-center">{pos + 1}/{occ.length}</span>
+            <button className="px-2 py-1 disabled:opacity-30" disabled={pos >= occ.length - 1} onClick={() => go(pos + 1)}>›</button>
           </div>
         </div>
-        <div className="flex gap-2 mt-3 overflow-x-auto">
-          {sessions.map((s) => (
-            <button key={s.id} onClick={() => setSesId(s.id)}
-              className={`shrink-0 px-3 py-1.5 rounded-lg text-sm font-semibold ${s.id === sesId ? 'bg-rosa text-white' : 'bg-white/10 text-white/80'}`}>{s.label}</button>
+        <div className="flex gap-1.5 mt-3 overflow-x-auto pb-1">
+          {occ.map((o, i) => (
+            <button key={o.session.id + o.date} onClick={() => go(i)}
+              className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-center leading-tight ${i === pos ? 'bg-rosa text-white' : o.date === t ? 'bg-white/25 text-white' : 'bg-white/10 text-white/70'}`}>
+              <div>{fmt(o.date, { weekday: 'short', day: 'numeric', month: 'short' })}</div>
+              <div className="font-normal opacity-80">{o.session.label.split(' ')[0]}</div>
+            </button>
           ))}
         </div>
-        {date && <div className="mt-2 text-sm text-white/80 capitalize">{fmtLong(date)}{date === t && <span className="ml-2 chip bg-rosa text-white">oggi</span>}</div>}
+        {ses && date && <div className="mt-2 text-sm text-white/80"><span className="font-semibold text-white">{ses.label}</span> · <span className="capitalize">{fmtLong(date)}</span>{date === t && <span className="ml-2 chip bg-rosa text-white">oggi</span>}</div>}
+        {!occ.length && <div className="mt-2 text-sm text-white/70">Le date di questa scheda non sono ancora state fissate.</div>}
       </div>
 
       {ses?.warmup && <div className="card text-sm"><span className="font-semibold text-navy-900">Riscaldamento · </span><span className="text-slate-600 whitespace-pre-line">{ses.warmup}</span></div>}
       {ses?.notes && <div className="card text-sm bg-sky-soft/60 ring-sky-brand/20 whitespace-pre-line text-navy-900">{ses.notes}</div>}
 
       {ex.map((e, i) => {
-        const p = e.prescriptions.find((x) => x.week === week)
+        const p = e.prescriptions.find((x) => x.date === date)
         const d = get(e.id)
         const newSection = i === 0 || ex[i - 1].section !== e.section
         return (

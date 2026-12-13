@@ -39,10 +39,10 @@ export default function AthleteHome() {
         </div>
       )}
 
-      {(weekdayName(t) === 'lunedì' || weekdayName(t) === 'giovedì') && (
+      {(
         <Link to="/scheda" className="card flex items-center gap-3 bg-gradient-to-r from-sky-soft to-white">
           <div className="text-2xl">📋</div>
-          <div className="flex-1"><div className="font-bold text-navy-900">Scheda di oggi</div><div className="text-sm text-slate-500">Esercizi, serie e pesi da segnare</div></div>
+          <div className="flex-1"><div className="font-bold text-navy-900">La tua scheda</div><div className="text-sm text-slate-500">Esercizi, serie e pesi da segnare</div></div>
           <span className="text-rosa font-bold">›</span>
         </Link>
       )}
