@@ -12,7 +12,7 @@ import AdminMatches from './pages/admin/Matches'
 import Logo from './components/Logo'
 
 export default function App() {
-  const { session, profile, loading } = useAuth()
+  const { session, profile, loading, signOut } = useAuth()
 
   if (loading) return (
     <div className="min-h-screen grid place-items-center bg-navy-950"><Logo className="w-16 h-16 animate-pulse" /></div>
@@ -20,7 +20,8 @@ export default function App() {
   if (!session) return <Login />
   if (!profile) return (
     <div className="min-h-screen grid place-items-center p-6 text-center">
-      <div className="card max-w-sm">Profilo non trovato. Contatta il preparatore.</div>
+      <div className="card max-w-sm space-y-3"><p>Profilo non trovato. Contatta il preparatore.</p>
+        <div className="flex gap-2 justify-center"><button className="btn-ghost" onClick={() => location.reload()}>Riprova</button><button className="btn-primary" onClick={signOut}>Esci</button></div></div>
     </div>
   )
 
