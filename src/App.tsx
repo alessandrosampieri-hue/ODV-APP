@@ -14,6 +14,8 @@ import BlockEditor from './pages/admin/BlockEditor'
 import AdminAthleteWorkout from './pages/admin/AthleteWorkout'
 import AthleteWorkout from './pages/athlete/Workout'
 import Logo from './components/Logo'
+import { AdminTests, AdminTestSession } from './pages/admin/Tests'
+import AthleteTests from './pages/athlete/Tests'
 
 export default function App() {
   const { session, profile, profileError, loading, signOut } = useAuth()
@@ -38,6 +40,8 @@ export default function App() {
         <Route path="/atlete/:id" element={<AdminAthleteDetail />} />
         <Route path="/inserisci" element={<AdminEntry />} />
         <Route path="/partite" element={<AdminMatches />} />
+        <Route path="/test" element={<AdminTests />} />
+        <Route path="/test/:id" element={<AdminTestSession />} />
         <Route path="/schede" element={<AdminBlocks />} />
         <Route path="/schede/:id" element={<BlockEditor />} />
         <Route path="/atlete/:id/scheda" element={<AdminAthleteWorkout />} />
@@ -53,6 +57,7 @@ export default function App() {
         <Route path="/" element={<AthleteHome />} />
         <Route path="/scheda" element={<AthleteWorkout />} />
         <Route path="/progressi" element={<AthleteProgress />} />
+        <Route path="/test" element={<AthleteTests />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </Layout>

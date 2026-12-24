@@ -1,0 +1,98 @@
+import { useEffect, useState } from 'react'
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { supabase } from '../lib/supabase'
+import { fmt } from '../lib/dates'
+import { TESTS, fmtVal, sideLabel, valueFor, type TestDef, type TestResult, type TestSession } from '../lib/tests'
+
+type Team = { test_session_id: string; test_code: string; side: string; avg_value: number; n: number }
+const HIDDEN = new Set(['height_shoes_cm', 'weight_shoes_kg'])
+
+export default function TestsView({ athleteId }: { athleteId: string }) {
+  const [sessions, setSessions] = useState<TestSession[]>([])
+  const [mine, setMine] = useState<TestResult[]>([])
+  const [team, setTeam] = useState<Team[]>([])
+  const [teamErr, setTeamErr] = useState(false)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    ;(async () => {
+      const [s, r, t] = await Promise.all([
+        supabase.from('test_sessions').select('*').order('date'),
+        supabase.from('test_results').select('*').eq('athlete_id', athleteId),
+        supabase.rpc('team_test_summary'),
+      ])
+      setSessions((s.data ?? []) as TestSession[])
+      setMine((r.data ?? []) as TestResult[])
+      setTeam((t.data ?? []) as Team[]); setTeamErr(!!t.error)
+      setLoading(false)
+    })()
+  }, [athleteId])
+
+  if (loading) return <p className="text-sm text-slate-400">Caricamento…</p>
+  const done = sessions.filter((s) => mine.some((r) => r.test_session_id === s.id))
+  if (!done.length) return <div className="card text-sm text-slate-500">Ancora nessun test registrato.</div>
+
+  const rowsFor = (t: TestDef, side: string) => done.map((s) => {
+    const own = valueFor(mine.filter((r) => r.test_session_id === s.id), t.code, side)
+    const tm = team.find((x) => x.test_session_id === s.id && x.test_code === t.code && x.side === side)
+    return { s, own, team: tm ? Number(tm.avg_value) : null }
+  })
+
+  return (
+    <div className="space-y-3">
+      {teamErr && <p className="text-xs text-amber-600">Media squadra non disponibile (manca l'aggiornamento 005 del database).</p>}
+      <div className="grid gap-3 md:grid-cols-2">
+        {TESTS.filter((t) => !HIDDEN.has(t.code)).flatMap((t) => t.sides.map((side) => {
+          const rows = rowsFor(t, side)
+          if (!rows.some((r) => r.own !== null)) return null
+          const withVal = rows.filter((r) => r.own !== null)
+          const first = withVal[0], last = withVal[withVal.length - 1]
+          const delta = withVal.length > 1 ? last.own! - first.own! : null
+          const good = delta === null || t.better === null || Math.abs(delta) < 1e-9 ? null : (t.better === 'up') === delta > 0
+          return (
+            <div key={t.code + side} className="card space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-bold text-navy-900">{t.label} {sideLabel(side)}</div>
+                  <div className="text-xs text-slate-400">{t.unit}{t.hint ? ` · ${t.hint}` : ''}</div>
+                </div>
+                {delta !== null && (
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${good === null ? 'bg-slate-100 text-slate-600' : good ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+                    {delta > 0 ? '+' : ''}{fmtVal(delta, t.decimals)} {t.unit}
+                  </span>
+                )}
+              </div>
+              <table className="w-full text-sm">
+                <thead><tr className="text-xs text-slate-400"><th className="text-left font-normal">Test</th><th className="text-right font-normal">Tu</th><th className="text-right font-normal">Media squadra</th></tr></thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.s.id} className="border-t border-slate-100">
+                      <td className="py-1">{r.s.name} <span className="text-xs text-slate-400">{fmt(r.s.date, { day: 'numeric', month: 'short' })}</span></td>
+                      <td className="py-1 text-right font-bold text-navy-900">{fmtVal(r.own, t.decimals)}</td>
+                      <td className="py-1 text-right text-slate-500">{fmtVal(r.team, t.decimals)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {withVal.length > 2 && (
+                <div className="h-28 min-w-0">
+                  <ResponsiveContainer>
+                    <LineChart data={rows.map((r) => ({ n: r.s.name, tu: r.own, media: r.team }))} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
+                      <CartesianGrid stroke="#eef2f7" vertical={false} />
+                      <XAxis dataKey="n" tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} domain={['auto', 'auto']} reversed={t.better === 'down'} />
+                      <Tooltip />
+                      <Line dataKey="tu" name="Tu" stroke="#ec4f93" strokeWidth={2.5} isAnimationActive={false} connectNulls />
+                      <Line dataKey="media" name="Media squadra" stroke="#64748b" strokeDasharray="4 4" isAnimationActive={false} connectNulls />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+          )
+        }))}
+      </div>
+      <p className="text-xs text-slate-400">Verde = miglioramento, rosso = peggioramento rispetto al primo test. Per peso, statura e reach non c'è un "meglio". Con più prove conta la migliore.</p>
+    </div>
+  )
+}

@@ -12,6 +12,7 @@ const I = {
   team: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8',
   plus: 'M12 5v14M5 12h14',
   cal: 'M3 7h18M7 3v4M17 3v4M4 5h16v15H4z',
+  test: 'M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7.5 15h9',
   list: 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
 }
 
@@ -23,12 +24,14 @@ export default function Layout({ children, admin = false }: { children: ReactNod
         { to: '/atlete', label: 'Atlete', icon: I.team },
         { to: '/schede', label: 'Schede', icon: I.list },
         { to: '/inserisci', label: 'Inserisci', icon: I.plus },
+        { to: '/test', label: 'Test', icon: I.test },
         { to: '/partite', label: 'Partite', icon: I.cal },
       ]
     : [
         { to: '/', label: 'Oggi', icon: I.home },
         { to: '/scheda', label: 'Scheda', icon: I.list },
         { to: '/progressi', label: 'Progressi', icon: I.chart },
+        { to: '/test', label: 'Test', icon: I.test },
       ]
   const first = profile?.full_name?.split(' ')[0] || profile?.username
 

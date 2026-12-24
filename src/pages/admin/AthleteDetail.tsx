@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import type { Profile } from '../../lib/types'
 import AthleteCharts from '../../components/AthleteCharts'
+import TestsView from '../../components/TestsView'
 import { displayName } from '../../lib/useAthletes'
 
 export default function AdminAthleteDetail() {
@@ -24,6 +25,8 @@ export default function AdminAthleteDetail() {
         </div>
       </div>
       <AthleteCharts athleteId={p.id} weeks={16} />
+      <h2 className="text-lg font-bold text-navy-900 pt-2">Test</h2>
+      <TestsView athleteId={p.id} />
     </div>
   )
 }
