@@ -8,6 +8,13 @@ type Team = { test_session_id: string; test_code: string; side: string; avg_valu
 const HIDDEN = new Set(['height_shoes_cm', 'weight_shoes_kg'])
 /** per le atlete: solo il valore del primo test, senza variazioni */
 const FIXED = new Set(['height_cm', 'reach1_cm', 'reach2_cm'])
+/** test mostrati raggruppati in tabella invece che in card singole */
+const GROUPS: { title: string; sub: string; codes: string[] }[] = [
+  { title: 'Misure corporee', sub: 'senza scarpe', codes: ['height_cm', 'weight_kg', 'bmi'] },
+  { title: 'Reach', sub: 'con scarpe', codes: ['reach1_cm', 'reach2_cm'] },
+]
+const GROUPED = new Set(GROUPS.flatMap((g) => g.codes))
+const SHORT: Record<string, string> = { height_cm: 'Statura', weight_kg: 'Peso', bmi: 'BMI', reach1_cm: 'Reach 1 mano', reach2_cm: 'Reach 2 mani' }
 
 export default function TestsView({ athleteId, full = false }: { athleteId: string; full?: boolean }) {
   const [sessions, setSessions] = useState<TestSession[]>([])
@@ -49,7 +56,53 @@ export default function TestsView({ athleteId, full = false }: { athleteId: stri
     <div className="space-y-3">
       {teamErr && <p className="text-xs text-amber-600">Media squadra non disponibile (manca l'aggiornamento 005 del database).</p>}
       <div className="grid gap-3 md:grid-cols-2">
-        {TESTS.filter((t) => !HIDDEN.has(t.code)).flatMap((t) => t.sides.map((side) => {
+        {GROUPS.map((g) => {
+          const defs = g.codes.map((c) => TESTS.find((t) => t.code === c)!)
+          const data = defs.map((t) => ({ t, rows: rowsFor(t, ''), fixed: !full && FIXED.has(t.code) }))
+          // colonne: sessioni in cui almeno un valore visibile esiste
+          const cols = done.filter((s) => data.some((d) => {
+            const r = d.rows.find((x) => x.s.id === s.id)!
+            if (r.own === null) return false
+            return !d.fixed || d.rows.find((x) => x.own !== null)!.s.id === s.id
+          }))
+          if (!cols.length) return null
+          return (
+            <div key={g.title} className="card space-y-2">
+              <div>
+                <div className="font-bold text-navy-900">{g.title}</div>
+                <div className="text-xs text-slate-400">{g.sub} · in grigio la media squadra</div>
+              </div>
+              <table className="w-full text-sm">
+                <thead><tr className="text-xs text-slate-400">
+                  <th className="text-left font-normal"></th>
+                  {cols.map((s) => <th key={s.id} className="text-right font-normal">{s.name} <span className="text-slate-300">{fmt(s.date, { day: 'numeric', month: 'short' })}</span></th>)}
+                </tr></thead>
+                <tbody>
+                  {data.map(({ t, rows, fixed }) => {
+                    const firstId = rows.find((x) => x.own !== null)?.s.id
+                    if (!firstId) return null
+                    return (
+                      <tr key={t.code} className="border-t border-slate-100">
+                        <td className="py-1.5">{SHORT[t.code]} <span className="text-xs text-slate-400">{t.unit}</span></td>
+                        {cols.map((s) => {
+                          const r = rows.find((x) => x.s.id === s.id)!
+                          const show = !fixed || s.id === firstId
+                          return (
+                            <td key={s.id} className="py-1.5 text-right">
+                              <div className="font-bold text-navy-900">{show ? fmtVal(r.own, t.decimals) : ''}</div>
+                              {show && r.team !== null && <div className="text-xs text-slate-400">{fmtVal(r.team, t.decimals)}</div>}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
+        })}
+        {TESTS.filter((t) => !HIDDEN.has(t.code) && !GROUPED.has(t.code)).flatMap((t) => t.sides.map((side) => {
           const all = rowsFor(t, side)
           const fixed = !full && FIXED.has(t.code)
           const rows = fixed ? all.filter((r) => r.own !== null).slice(0, 1) : all
