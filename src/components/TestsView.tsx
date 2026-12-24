@@ -32,8 +32,13 @@ export default function TestsView({ athleteId }: { athleteId: string }) {
   const done = sessions.filter((s) => mine.some((r) => r.test_session_id === s.id))
   if (!done.length) return <div className="card text-sm text-slate-500">Ancora nessun test registrato.</div>
 
+  const firstWith = (code: string) => {
+    for (const s of done) { const v = valueFor(mine.filter((r) => r.test_session_id === s.id), code, ''); if (v !== null) return v }
+    return null
+  }
+  const baseReach = { r1: firstWith('reach1_cm'), r2: firstWith('reach2_cm') }
   const rowsFor = (t: TestDef, side: string) => done.map((s) => {
-    const own = valueFor(mine.filter((r) => r.test_session_id === s.id), t.code, side)
+    const own = valueFor(mine.filter((r) => r.test_session_id === s.id), t.code, side, baseReach)
     const tm = team.find((x) => x.test_session_id === s.id && x.test_code === t.code && x.side === side)
     return { s, own, team: tm ? Number(tm.avg_value) : null }
   })
@@ -92,7 +97,7 @@ export default function TestsView({ athleteId }: { athleteId: string }) {
           )
         }))}
       </div>
-      <p className="text-xs text-slate-400">Verde = miglioramento, rosso = peggioramento rispetto al primo test. Per peso, statura e reach non c'è un "meglio". Con più prove conta la migliore.</p>
+      <p className="text-xs text-slate-400">Verde = miglioramento, rosso = peggioramento rispetto al primo test. Per peso, statura e reach non c'è un "meglio". Con più prove conta la migliore. L'elevazione usa sempre il reach del primo test. Nella media dei salti non ci sono i liberi.</p>
     </div>
   )
 }

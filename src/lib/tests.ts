@@ -20,9 +20,9 @@ export const TESTS: TestDef[] = [
   { code: 'reach1_cm', label: 'Reach a 1 mano', unit: 'cm', sides: [''], trials: 1, better: null, decimals: 0, hint: 'con scarpe' },
   { code: 'reach2_cm', label: 'Reach a 2 mani', unit: 'cm', sides: [''], trials: 1, better: null, decimals: 0, hint: 'con scarpe' },
   { code: 'spike_jump_cm', label: 'Salto di rincorsa (Vertec)', unit: 'cm', sides: [''], trials: 2, better: 'up', decimals: 0 },
-  { code: 'elev_spike_cm', label: 'Elevazione in attacco', unit: 'cm', sides: [''], trials: 1, better: 'up', decimals: 0, derived: true, hint: 'salto di rincorsa − reach 1 mano' },
+  { code: 'elev_spike_cm', label: 'Elevazione in attacco', unit: 'cm', sides: [''], trials: 1, better: 'up', decimals: 0, derived: true, hint: 'salto di rincorsa − reach 1 mano iniziale' },
   { code: 'block_jump_cm', label: 'Salto a muro (Vertec)', unit: 'cm', sides: [''], trials: 2, better: 'up', decimals: 0 },
-  { code: 'elev_block_cm', label: 'Elevazione a muro', unit: 'cm', sides: [''], trials: 1, better: 'up', decimals: 0, derived: true, hint: 'salto a muro − reach 2 mani' },
+  { code: 'elev_block_cm', label: 'Elevazione a muro', unit: 'cm', sides: [''], trials: 1, better: 'up', decimals: 0, derived: true, hint: 'salto a muro − reach 2 mani iniziale' },
   { code: 'ttest_s', label: 'T-test', unit: 's', sides: ['dx', 'sn'], trials: 1, better: 'down', decimals: 2, hint: 'più basso = meglio' },
   { code: 'medball_m', label: 'Lancio palla medica 3 kg', unit: 'm', sides: [''], trials: 1, better: 'up', decimals: 2, hint: 'potenza arti superiori' },
   { code: 'ankle_cm', label: 'Ankle test (piede-muro)', unit: 'cm', sides: ['dx', 'sn'], trials: 1, better: 'up', decimals: 1 },
@@ -45,18 +45,19 @@ export function bestOf(results: TestResult[], code: string, side: string): numbe
   return testDef(code).better === 'down' ? Math.min(...v) : Math.max(...v)
 }
 
-/** valore (anche derivato) per una sessione di un'atleta */
-export function valueFor(results: TestResult[], code: string, side: string): number | null {
+/** valore (anche derivato) per una sessione di un'atleta.
+ *  baseReach: reach del primo test (l'elevazione si calcola sempre su quello). */
+export function valueFor(results: TestResult[], code: string, side: string, baseReach?: { r1: number | null; r2: number | null }): number | null {
   if (code === 'bmi') {
     const h = bestOf(results, 'height_cm', ''), w = bestOf(results, 'weight_kg', '')
     return h && w ? w / (h / 100) ** 2 : null
   }
   if (code === 'elev_spike_cm') {
-    const j = bestOf(results, 'spike_jump_cm', ''), r = bestOf(results, 'reach1_cm', '')
+    const j = bestOf(results, 'spike_jump_cm', ''), r = baseReach ? baseReach.r1 : bestOf(results, 'reach1_cm', '')
     return j !== null && r !== null ? j - r : null
   }
   if (code === 'elev_block_cm') {
-    const j = bestOf(results, 'block_jump_cm', ''), r = bestOf(results, 'reach2_cm', '')
+    const j = bestOf(results, 'block_jump_cm', ''), r = baseReach ? baseReach.r2 : bestOf(results, 'reach2_cm', '')
     return j !== null && r !== null ? j - r : null
   }
   return bestOf(results, code, side)
