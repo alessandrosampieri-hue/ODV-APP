@@ -6,8 +6,10 @@ import { TESTS, fmtVal, sideLabel, valueFor, type TestDef, type TestResult, type
 
 type Team = { test_session_id: string; test_code: string; side: string; avg_value: number; n: number }
 const HIDDEN = new Set(['height_shoes_cm', 'weight_shoes_kg'])
+/** per le atlete: solo il valore del primo test, senza variazioni */
+const FIXED = new Set(['height_cm', 'reach1_cm', 'reach2_cm'])
 
-export default function TestsView({ athleteId }: { athleteId: string }) {
+export default function TestsView({ athleteId, full = false }: { athleteId: string; full?: boolean }) {
   const [sessions, setSessions] = useState<TestSession[]>([])
   const [mine, setMine] = useState<TestResult[]>([])
   const [team, setTeam] = useState<Team[]>([])
@@ -48,18 +50,20 @@ export default function TestsView({ athleteId }: { athleteId: string }) {
       {teamErr && <p className="text-xs text-amber-600">Media squadra non disponibile (manca l'aggiornamento 005 del database).</p>}
       <div className="grid gap-3 md:grid-cols-2">
         {TESTS.filter((t) => !HIDDEN.has(t.code)).flatMap((t) => t.sides.map((side) => {
-          const rows = rowsFor(t, side)
+          const all = rowsFor(t, side)
+          const fixed = !full && FIXED.has(t.code)
+          const rows = fixed ? all.filter((r) => r.own !== null).slice(0, 1) : all
           if (!rows.some((r) => r.own !== null)) return null
           const withVal = rows.filter((r) => r.own !== null)
           const first = withVal[0], last = withVal[withVal.length - 1]
-          const delta = withVal.length > 1 ? last.own! - first.own! : null
+          const delta = !fixed && withVal.length > 1 ? last.own! - first.own! : null
           const good = delta === null || t.better === null || Math.abs(delta) < 1e-9 ? null : (t.better === 'up') === delta > 0
           return (
             <div key={t.code + side} className="card space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="font-bold text-navy-900">{t.label} {sideLabel(side)}</div>
-                  <div className="text-xs text-slate-400">{t.unit}{t.hint ? ` · ${t.hint}` : ''}</div>
+                  <div className="text-xs text-slate-400">{t.unit}{t.hint ? ` · ${t.hint}` : ''}{fixed ? ' · valore di riferimento' : ''}</div>
                 </div>
                 {delta !== null && (
                   <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${good === null ? 'bg-slate-100 text-slate-600' : good ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
@@ -97,7 +101,7 @@ export default function TestsView({ athleteId }: { athleteId: string }) {
           )
         }))}
       </div>
-      <p className="text-xs text-slate-400">Verde = miglioramento, rosso = peggioramento rispetto al primo test. Per peso, statura e reach non c'è un "meglio". Con più prove conta la migliore. L'elevazione usa sempre il reach del primo test. Nella media dei salti non ci sono i liberi.</p>
+      <p className="text-xs text-slate-400">Verde = miglioramento, rosso = peggioramento rispetto al primo test. Statura e reach sono quelli del primo test. Per il peso non c'è un "meglio". Con più prove conta la migliore. L'elevazione usa sempre il reach del primo test. Nella media dei salti non ci sono i liberi.</p>
     </div>
   )
 }

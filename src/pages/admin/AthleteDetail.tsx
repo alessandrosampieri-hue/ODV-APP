@@ -26,7 +26,7 @@ export default function AdminAthleteDetail() {
       </div>
       <AthleteCharts athleteId={p.id} weeks={16} />
       <h2 className="text-lg font-bold text-navy-900 pt-2">Test</h2>
-      <TestsView athleteId={p.id} />
+      <TestsView athleteId={p.id} full />
     </div>
   )
 }
