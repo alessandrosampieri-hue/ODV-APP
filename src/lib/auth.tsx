@@ -34,7 +34,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = async (username: string, code: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email: usernameToEmail(username), password: code.trim() })
-    return error ? 'Nome utente o codice non corretti' : null
+    if (!error) return null
+    if (/invalid login credentials/i.test(error.message)) return 'Nome utente o codice non corretti'
+    return 'Server non raggiungibile in questo momento. Riprova tra poco o avvisa il preparatore.'
   }
   const signOut = async () => { await supabase.auth.signOut() }
 
