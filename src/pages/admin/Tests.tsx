@@ -5,11 +5,13 @@ import { fmt, today } from '../../lib/dates'
 import { displayName, useAthletes } from '../../lib/useAthletes'
 import { INPUT_TESTS, parseCoachTemplate, sideLabel, type ImportedRow, type TestResult, type TestSession } from '../../lib/tests'
 import { uid } from '../../lib/blocks'
+import { useRole } from '../../lib/auth'
 
 const PHASES: Record<string, string> = { inizio: 'Inizio stagione', meta: 'Metà stagione', fine: 'Fine stagione', altro: 'Altro' }
 
 export function AdminTests() {
   const nav = useNavigate()
+  const { canEdit } = useRole()
   const [list, setList] = useState<TestSession[]>([])
   const [f, setF] = useState({ name: '', phase: 'meta', date: today() })
   useEffect(() => { supabase.from('test_sessions').select('*').order('date').then(({ data }) => setList((data ?? []) as TestSession[])) }, [])
@@ -22,7 +24,7 @@ export function AdminTests() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-extrabold text-navy-900">Test</h1>
-      <form onSubmit={create} className="card grid gap-3 md:grid-cols-4 md:items-end">
+      {canEdit && <form onSubmit={create} className="card grid gap-3 md:grid-cols-4 md:items-end">
         <div><label className="label">Momento</label>
           <select className="input" value={f.phase} onChange={(e) => setF({ ...f, phase: e.target.value })}>
             {Object.entries(PHASES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -30,7 +32,7 @@ export function AdminTests() {
         <div><label className="label">Nome (facoltativo)</label><input className="input" placeholder="es. T1 – dicembre" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
         <div><label className="label">Data</label><input type="date" className="input" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
         <button className="btn-accent">+ Nuova sessione di test</button>
-      </form>
+      </form>}
       <div className="grid gap-3 md:grid-cols-3">
         {list.map((s) => (
           <Link key={s.id} to={`/test/${s.id}`} className="card hover:ring-rosa/50">
@@ -51,6 +53,7 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u
 
 export function AdminTestSession() {
   const { id } = useParams()
+  const { canEdit } = useRole()
   const nav = useNavigate()
   const { athletes } = useAthletes()
   const [session, setSession] = useState<TestSession | null>(null)
@@ -145,7 +148,8 @@ export function AdminTestSession() {
   return (
     <div className="space-y-4">
       <Link to="/test" className="text-sm text-sky-brand">‹ Test</Link>
-      <div className="card grid gap-3 md:grid-cols-4 md:items-end">
+      {!canEdit && <h1 className="text-2xl font-extrabold text-navy-900">{session.name} <span className="text-base font-normal text-slate-500">{fmt(session.date, { day: 'numeric', month: 'long', year: 'numeric' })}</span></h1>}
+      {canEdit && <><div className="card grid gap-3 md:grid-cols-4 md:items-end">
         <div className="md:col-span-2"><label className="label">Nome</label><input className="input font-semibold" value={session.name} onChange={(e) => updSession({ name: e.target.value })} /></div>
         <div><label className="label">Momento</label>
           <select className="input" value={session.phase} onChange={(e) => updSession({ phase: e.target.value })}>
@@ -159,7 +163,7 @@ export function AdminTestSession() {
           <input type="file" accept=".xlsx" className="hidden" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
         </label>
         <span className="text-xs text-slate-500">Usa il tuo modello (righe da 3, colonne come in "Valori"). Prima di salvare vedi l'anteprima.</span>
-      </div>
+      </div></>}
 
       {imp && (
         <div className="card space-y-3 ring-2 ring-sky-brand/40">
@@ -205,7 +209,7 @@ export function AdminTestSession() {
                   return (
                     <td key={k} className="p-0.5 border-l border-slate-100">
                       <input className={`w-16 rounded-md px-1.5 py-1 text-center outline-none focus:ring-2 focus:ring-sky-brand ${changed ? 'bg-amber-50 ring-1 ring-amber-300' : 'bg-transparent'}`}
-                        inputMode="decimal" value={vals[k] ?? ''} onChange={(e) => setVals({ ...vals, [k]: e.target.value })} />
+                        inputMode="decimal" readOnly={!canEdit} value={vals[k] ?? ''} onChange={(e) => setVals({ ...vals, [k]: e.target.value })} />
                     </td>
                   )
                 })}
@@ -215,13 +219,13 @@ export function AdminTestSession() {
         </table>
       </div>
 
-      <div className="sticky bottom-20 md:bottom-4 z-10">
+      {canEdit && <><div className="sticky bottom-20 md:bottom-4 z-10">
         <div className={`card flex items-center gap-3 shadow-lg ${dirty.length ? 'ring-2 ring-rosa' : ''}`}>
           <span className="flex-1 text-sm text-slate-600">{msg || (dirty.length ? `${dirty.length} valori da salvare (in giallo)` : 'Tutto salvato')}</span>
           <button className="btn-accent" onClick={save} disabled={!dirty.length}>Salva</button>
         </div>
       </div>
-      <div className="text-center"><button onClick={deleteSession} className="text-xs text-slate-400 hover:text-rosa">Elimina sessione di test</button></div>
+      <div className="text-center"><button onClick={deleteSession} className="text-xs text-slate-400 hover:text-rosa">Elimina sessione di test</button></div></>}
     </div>
   )
 }

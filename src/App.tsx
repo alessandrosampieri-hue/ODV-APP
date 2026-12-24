@@ -8,7 +8,8 @@ import AdminDashboard from './pages/admin/Dashboard'
 import AdminAthletes from './pages/admin/Athletes'
 import AdminAthleteDetail from './pages/admin/AthleteDetail'
 import AdminEntry from './pages/admin/Entry'
-import AdminMatches from './pages/admin/Matches'
+import Calendar from './pages/Calendar'
+import Lineup from './pages/Lineup'
 import AdminBlocks from './pages/admin/Blocks'
 import BlockEditor from './pages/admin/BlockEditor'
 import AdminAthleteWorkout from './pages/admin/AthleteWorkout'
@@ -33,13 +34,14 @@ export default function App() {
   )
 
   if (profile.role === 'admin') return (
-    <Layout admin>
+    <Layout mode="admin">
       <Routes>
         <Route path="/" element={<AdminDashboard />} />
         <Route path="/atlete" element={<AdminAthletes />} />
         <Route path="/atlete/:id" element={<AdminAthleteDetail />} />
         <Route path="/inserisci" element={<AdminEntry />} />
-        <Route path="/partite" element={<AdminMatches />} />
+        <Route path="/calendario" element={<Calendar />} />
+        <Route path="/partite/:id" element={<Lineup />} />
         <Route path="/test" element={<AdminTests />} />
         <Route path="/test/:id" element={<AdminTestSession />} />
         <Route path="/schede" element={<AdminBlocks />} />
@@ -51,10 +53,26 @@ export default function App() {
     </Layout>
   )
 
+  if (profile.role === 'staff') return (
+    <Layout mode="staff">
+      <Routes>
+        <Route path="/" element={<AdminDashboard />} />
+        <Route path="/atlete" element={<AdminAthletes />} />
+        <Route path="/atlete/:id" element={<AdminAthleteDetail />} />
+        <Route path="/test" element={<AdminTests />} />
+        <Route path="/test/:id" element={<AdminTestSession />} />
+        <Route path="/calendario" element={<Calendar />} />
+        <Route path="/partite/:id" element={<Lineup />} />
+        <Route path="*" element={<Navigate to="/" />} />
+      </Routes>
+    </Layout>
+  )
+
   return (
     <Layout>
       <Routes>
         <Route path="/" element={<AthleteHome />} />
+        <Route path="/calendario" element={<Calendar />} />
         <Route path="/scheda" element={<AthleteWorkout />} />
         <Route path="/progressi" element={<AthleteProgress />} />
         <Route path="/test" element={<AthleteTests />} />

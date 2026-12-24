@@ -16,22 +16,30 @@ const I = {
   list: 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
 }
 
-export default function Layout({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
+export default function Layout({ children, mode = 'athlete' }: { children: ReactNode; mode?: 'admin' | 'staff' | 'athlete' }) {
   const { profile, signOut } = useAuth()
-  const items = admin
+  const items = mode === 'admin'
     ? [
         { to: '/', label: 'Squadra', icon: I.home },
         { to: '/atlete', label: 'Atlete', icon: I.team },
         { to: '/schede', label: 'Schede', icon: I.list },
         { to: '/inserisci', label: 'Inserisci', icon: I.plus },
         { to: '/test', label: 'Test', icon: I.test },
-        { to: '/partite', label: 'Partite', icon: I.cal },
+        { to: '/calendario', label: 'Calendario', icon: I.cal },
+      ]
+    : mode === 'staff'
+    ? [
+        { to: '/', label: 'Squadra', icon: I.home },
+        { to: '/atlete', label: 'Atlete', icon: I.team },
+        { to: '/test', label: 'Test', icon: I.test },
+        { to: '/calendario', label: 'Calendario', icon: I.cal },
       ]
     : [
         { to: '/', label: 'Oggi', icon: I.home },
         { to: '/scheda', label: 'Scheda', icon: I.list },
         { to: '/progressi', label: 'Progressi', icon: I.chart },
         { to: '/test', label: 'Test', icon: I.test },
+        { to: '/calendario', label: 'Calendario', icon: I.cal },
       ]
   const first = profile?.full_name?.split(' ')[0] || profile?.username
 
@@ -42,7 +50,7 @@ export default function Layout({ children, admin = false }: { children: ReactNod
           <Logo />
           <div className="flex-1 leading-tight">
             <div className="font-bold tracking-tight">ODV app</div>
-            <div className="text-xs text-sky-200/80">Ciao {first}{admin && ' · admin'}</div>
+            <div className="text-xs text-sky-200/80">Ciao {first}{mode === 'admin' ? ' · admin' : mode === 'staff' ? ' · staff tecnico' : ''}</div>
           </div>
           <nav className="hidden md:flex gap-1">
             {items.map((it) => (

@@ -43,3 +43,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={{ session, profile, profileError, loading, signIn, signOut }}>{children}</Ctx.Provider>
 }
 export const useAuth = () => useContext(Ctx)
+
+/** permessi per ruolo: lo staff vede come l'admin ma non modifica */
+export function useRole() {
+  const { profile } = useAuth()
+  const role = profile?.role ?? 'athlete'
+  return { isAdmin: role === 'admin', isStaff: role === 'staff', canViewAll: role === 'admin' || role === 'staff', canEdit: role === 'admin' }
+}

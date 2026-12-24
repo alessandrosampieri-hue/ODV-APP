@@ -5,9 +5,10 @@ export interface Profile {
   id: string
   username: string
   full_name: string
-  role: 'admin' | 'athlete'
+  role: 'admin' | 'athlete' | 'staff'
   position: Position | null
   active: boolean
+  photo_path?: string | null
 }
 
 export interface SessionLog {
@@ -39,7 +40,14 @@ export interface Match {
   opponent: string
   home: boolean
   notes: string | null
+  time?: string | null
+  venue?: string | null
 }
+
+export interface TrainingSlot { id: string; weekday: number; time: string; venue: string; active: boolean }
+export interface TrainingOverride { id?: string; date: string; slot_id: string | null; cancelled: boolean; time: string | null; venue: string | null; note: string | null }
+export type LineupStatus = 'titolare' | 'entrata' | 'panchina'
+export interface LineupRow { match_id: string; athlete_id: string; status: LineupStatus }
 
 export interface Prescription { date: string; sets: string; reps: string; load: string }
 
