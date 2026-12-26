@@ -13,6 +13,7 @@ const GROUPS: { title: string; sub: string; codes: string[] }[] = [
   { title: 'Misure corporee', sub: 'senza scarpe', codes: ['height_cm', 'weight_kg', 'bmi'] },
   { title: 'Reach', sub: 'con scarpe', codes: ['reach1_cm', 'reach2_cm'] },
 ]
+const REACH = new Set(['reach1_cm', 'reach2_cm'])
 const GROUPED = new Set(GROUPS.flatMap((g) => g.codes))
 const SHORT: Record<string, string> = { height_cm: 'Statura', weight_kg: 'Peso', bmi: 'BMI', reach1_cm: 'Reach 1 mano', reach2_cm: 'Reach 2 mani' }
 
@@ -58,7 +59,7 @@ export default function TestsView({ athleteId, full = false }: { athleteId: stri
       <div className="grid gap-3 md:grid-cols-2">
         {GROUPS.map((g) => {
           const defs = g.codes.map((c) => TESTS.find((t) => t.code === c)!)
-          const data = defs.map((t) => ({ t, rows: rowsFor(t, ''), fixed: !full && FIXED.has(t.code) }))
+          const data = defs.map((t) => ({ t, rows: rowsFor(t, ''), fixed: (!full && FIXED.has(t.code)) || REACH.has(t.code) }))
           // colonne: sessioni in cui almeno un valore visibile esiste
           const cols = done.filter((s) => data.some((d) => {
             const r = d.rows.find((x) => x.s.id === s.id)!
@@ -104,7 +105,7 @@ export default function TestsView({ athleteId, full = false }: { athleteId: stri
         })}
         {TESTS.filter((t) => !HIDDEN.has(t.code) && !GROUPED.has(t.code)).flatMap((t) => t.sides.map((side) => {
           const all = rowsFor(t, side)
-          const fixed = !full && FIXED.has(t.code)
+          const fixed = (!full && FIXED.has(t.code)) || REACH.has(t.code)
           const rows = fixed ? all.filter((r) => r.own !== null).slice(0, 1) : all
           if (!rows.some((r) => r.own !== null)) return null
           const withVal = rows.filter((r) => r.own !== null)

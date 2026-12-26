@@ -140,14 +140,17 @@ export function AdminTestSession() {
     })
     setImp({ sheets, sheet: name, rows, map })
   }
-  const applyImport = () => {
-    if (!imp) return
+  const applyImport = async () => {
+    if (!imp || !session) return
+    // il reach si misura solo al primo test: nelle sessioni successive non si importa
+    const { data: earlier } = await supabase.from('test_sessions').select('id').lt('date', session.date).limit(1)
+    const skipReach = !!earlier?.length
     const next = { ...vals }; let n = 0
     imp.rows.forEach((r, i) => {
       const a = imp.map[i]; if (!a) return
-      for (const v of r.values) { next[key(a, v.code, v.side, v.trial)] = String(v.value).replace('.', ','); n++ }
+      for (const v of r.values) { if (skipReach && v.code.startsWith('reach')) continue; next[key(a, v.code, v.side, v.trial)] = String(v.value).replace('.', ','); n++ }
     })
-    setVals(next); setImp(null); setMsg(`Importati ${n} valori nella griglia: controlla e premi Salva.`)
+    setVals(next); setImp(null); setMsg(`Importati ${n} valori nella griglia${skipReach ? ' (reach esclusi: vale quello del primo test)' : ''}: controlla e premi Salva.`)
   }
 
   const deleteSession = async () => {

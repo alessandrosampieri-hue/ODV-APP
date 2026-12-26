@@ -8,7 +8,7 @@ import { displayName, useAthletes } from '../lib/useAthletes'
 
 const NAVY = '#0f2547', SKY = '#2f8fe0', ROSA = '#ec4f93', GREEN = '#10b981', RED = '#f43f5e', GREY = '#94a3b8', GRIDC = '#e2e8f0'
 const JUMPS = new Set(['spike_jump_cm', 'block_jump_cm', 'elev_spike_cm', 'elev_block_cm'])
-const SKIP = new Set(['height_shoes_cm', 'weight_shoes_kg'])
+const SKIP = new Set(['height_shoes_cm', 'weight_shoes_kg', 'reach1_cm', 'reach2_cm'])
 
 interface Metric { key: string; t: TestDef; side: string; label: string }
 const METRICS: Metric[] = TESTS.filter((t) => !SKIP.has(t.code)).flatMap((t) =>
@@ -127,6 +127,7 @@ export default function TestAnalytics() {
               <Line dataKey="mean" name="Media" stroke={ROSA} strokeWidth={3} dot={{ r: 5, fill: ROSA }} isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>
+          <Help>La linea rosa è la media della squadra a ogni test. La fascia azzurra è la deviazione standard: più è larga, più le atlete sono diverse tra loro. Le linee grigie sono le singole atlete: se salgono quasi tutte, il miglioramento è di squadra; se si incrociano, le risposte sono individuali.{metric.t.better === 'down' ? ' Per questo test l\'asse è capovolto: più in alto = tempo/valore più basso = meglio.' : ''}</Help>
         </div>
 
         {/* variazione individuale */}
@@ -152,6 +153,7 @@ export default function TestAnalytics() {
               </BarChart>
             </ResponsiveContainer>
           ) : <p className="text-sm text-slate-400">Nessuna atleta con entrambi i valori.</p>}
+          <Help>Ogni barra è la differenza di un'atleta tra i due test, nell'unità del test{metric.t.better === 'down' ? ' (qui un valore negativo è un miglioramento)' : ''}. La fascia grigia al centro è la soglia minima (SWC): una variazione che ci sta dentro è troppo piccola per distinguerla dall'errore di misura. Verde = migliorata davvero, rosso = peggiorata davvero, grigio = sostanzialmente stabile.</Help>
         </div>
       </div>
 
@@ -178,6 +180,7 @@ export default function TestAnalytics() {
             </tbody>
           </table>
         </div>
+        <Help><b>Δ medio</b>: di quanto è cambiata in media la squadra. <b>Effect size</b>: lo stesso cambiamento espresso in "deviazioni standard", così è confrontabile tra test diversi (sotto 0,2 trascurabile, 0,2-0,5 piccolo, 0,5-0,8 medio, oltre 0,8 grande). <b>SWC</b>: la variazione minima che consideriamo reale. <b>Migliorate/Peggiorate</b>: quante atlete hanno superato la SWC. Nella tabella: <b>DS</b> = quanto sono disperse le atlete attorno alla media; <b>CV%</b> = la DS in percentuale della media (sotto il 10% la squadra è omogenea).</Help>
       </div>
 
       <TeamOverview sessions={sessions} a={a} b={b} change={change} />
@@ -187,12 +190,15 @@ export default function TestAnalytics() {
       <p className="text-xs text-slate-400 leading-relaxed">
         SWC (smallest worthwhile change) = 0,2 × deviazione standard della squadra al primo test del confronto: variazioni più piccole possono essere rumore di misura.
         Effect size di Cohen = Δ medio / DS iniziale (0,2 piccolo · 0,5 medio · 0,8 grande). Lo z-score dice di quante DS un'atleta è sopra (+) o sotto (−) la media squadra, già girato in modo che + sia sempre "meglio".
-        Elevazioni calcolate con il reach del primo test.
+        Elevazioni calcolate sempre con il reach del primo test (il reach non viene rimisurato).
       </p>
     </div>
   )
 }
 
+function Help({ children }: { children: React.ReactNode }) {
+  return <div className="mt-2 rounded-xl bg-sky-50 px-3 py-2 text-xs text-slate-600 leading-relaxed"><b className="text-navy-900">Come leggerlo · </b>{children}</div>
+}
 const esLabel = (es: number) => (Number.isNaN(es) ? '' : Math.abs(es) < 0.2 ? 'trascurabile' : Math.abs(es) < 0.5 ? 'piccolo' : Math.abs(es) < 0.8 ? 'medio' : 'grande')
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return <div className="rounded-xl bg-slate-50 p-2"><div className="text-[11px] text-slate-500">{label}</div><div className="text-lg font-extrabold text-navy-900">{value}</div>{hint && <div className="text-[10px] text-slate-400">{hint}</div>}</div>
@@ -210,6 +216,7 @@ function TeamOverview({ sessions, a, b, change }: { sessions: TestSession[]; a: 
     <div className="card space-y-2 min-w-0 overflow-hidden">
       <div className="font-bold text-navy-900">Squadra: tutti i test {nameA} → {nameB}</div>
       <div className="text-xs text-slate-400">effect size orientato (+ = miglioramento). Fascia grigia = trascurabile (±0,2)</div>
+      <Help>Una barra per test, tutte sulla stessa scala, così vedi in un colpo d'occhio dove la squadra è migliorata di più. Le barre sono già "girate": verso destra = miglioramento anche per T-test e back stretch, dove un numero più basso è meglio. <b>Verde</b> = miglioramento non trascurabile (effect size oltre +0,2), <b>rosso</b> = peggioramento non trascurabile (oltre −0,2), <b>grigio</b> = cambiamento trascurabile. La lunghezza dice quanto: 0,5 è medio, 0,8 o più è grande.</Help>
       <ResponsiveContainer width="100%" height={rows.length * 26 + 30}>
         <BarChart layout="vertical" data={data} margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
           <CartesianGrid stroke={GRIDC} horizontal={false} />
@@ -306,6 +313,7 @@ function Individual({ athletes, sessions, b, who, setWho, val, sessionStats, poo
         </div>
       )}
       {!p && <p className="text-sm text-slate-400">Scegli un'atleta per vedere il suo profilo.</p>}
+      <Help>Il grafico confronta l'atleta con le compagne allo stesso test. Lo <b>z-score</b> dice di quante deviazioni standard è sopra (+) o sotto (−) la media della squadra: 0 = nella media, +1 = chiaramente sopra, −1 = chiaramente sotto. È già girato in modo che destra = meglio. <b>Verde</b> = punto di forza (z ≥ +1), <b>rosso</b> = punto debole (z ≤ −1), <b>azzurro</b> = nella norma della squadra (fascia chiara). La tabella sotto invece confronta l'atleta con se stessa: Δ e Δ% tra i due test, e se la variazione supera la soglia minima.</Help>
     </div>
   )
 }
