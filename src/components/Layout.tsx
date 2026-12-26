@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useAuth } from '../lib/auth'
-import Logo, { Credit } from './Logo'
+import Logo, { Credit, ASLogo } from './Logo'
 
 const Icon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
@@ -47,7 +47,7 @@ export default function Layout({ children, mode = 'athlete' }: { children: React
     <div className="min-h-screen pb-24 md:pb-8">
       <header className="bg-navy-950 text-white">
         <div className="max-w-5xl mx-auto px-4 py-3 flex items-center gap-3">
-          <Logo />
+          <div className="flex items-center -space-x-2"><Logo /><ASLogo className="w-7 h-7 ring-2 ring-navy-950" /></div>
           <div className="flex-1 leading-tight">
             <div className="font-bold tracking-tight">ODV app</div>
             <div className="text-xs text-sky-200/80">Ciao {first}{mode === 'admin' ? ' · admin' : mode === 'staff' ? ' · staff tecnico' : ''}</div>
