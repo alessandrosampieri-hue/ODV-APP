@@ -6,6 +6,7 @@ import { displayName, useAthletes } from '../../lib/useAthletes'
 import { INPUT_TESTS, parseCoachTemplate, sideLabel, type ImportedRow, type TestResult, type TestSession } from '../../lib/tests'
 import { uid } from '../../lib/blocks'
 import { useRole } from '../../lib/auth'
+import TestAnalytics from '../../components/TestAnalytics'
 
 const PHASES: Record<string, string> = { inizio: 'Inizio stagione', meta: 'Metà stagione', fine: 'Fine stagione', altro: 'Altro' }
 
@@ -13,6 +14,7 @@ export function AdminTests() {
   const nav = useNavigate()
   const { canEdit } = useRole()
   const [list, setList] = useState<TestSession[]>([])
+  const [tab, setTab] = useState<'sessioni' | 'analisi'>('analisi')
   const [f, setF] = useState({ name: '', phase: 'meta', date: today() })
   useEffect(() => { supabase.from('test_sessions').select('*').order('date').then(({ data }) => setList((data ?? []) as TestSession[])) }, [])
   const create = async (e: React.FormEvent) => {
@@ -23,7 +25,15 @@ export function AdminTests() {
   }
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-extrabold text-navy-900">Test</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-extrabold text-navy-900">Test</h1>
+        <div className="flex rounded-xl bg-slate-100 p-1 text-sm">
+          {(['analisi', 'sessioni'] as const).map((k) => (
+            <button key={k} onClick={() => setTab(k)} className={`px-3 py-1 rounded-lg capitalize ${tab === k ? 'bg-white shadow font-semibold text-navy-900' : 'text-slate-500'}`}>{k}</button>
+          ))}
+        </div>
+      </div>
+      {tab === 'analisi' ? <TestAnalytics /> : <>
       {canEdit && <form onSubmit={create} className="card grid gap-3 md:grid-cols-4 md:items-end">
         <div><label className="label">Momento</label>
           <select className="input" value={f.phase} onChange={(e) => setF({ ...f, phase: e.target.value })}>
@@ -43,6 +53,7 @@ export function AdminTests() {
         ))}
         {!list.length && <p className="text-sm text-slate-400">Nessuna sessione di test. Creane una, poi inserisci i valori o importali dal tuo Excel.</p>}
       </div>
+      </>}
     </div>
   )
 }
