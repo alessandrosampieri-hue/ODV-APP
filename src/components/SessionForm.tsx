@@ -21,6 +21,24 @@ function RpePicker({ value, onChange }: { value: number | null; onChange: (v: nu
   )
 }
 
+const BORG: Record<number, string> = { 6: 'Nessuno sforzo', 7: 'Estremamente leggero', 9: 'Molto leggero', 11: 'Leggero', 13: 'Un po\' duro', 15: 'Duro', 17: 'Molto duro', 19: 'Estremamente duro', 20: 'Massimo sforzo' }
+
+function BorgPicker({ value, onChange }: { value: number | null | undefined; onChange: (v: number | null) => void }) {
+  const vals = Array.from({ length: 15 }, (_, i) => i + 6)
+  const label = (v: number) => { for (let k = v; k >= 6; k--) if (BORG[k]) return BORG[k]; return '' }
+  return (
+    <div>
+      <div className="grid grid-cols-[repeat(15,minmax(0,1fr))] gap-0.5 sm:gap-1">
+        {vals.map((v) => (
+          <button type="button" key={v} onClick={() => onChange(value === v ? null : v)}
+            className={`h-8 rounded-md text-xs font-bold transition ${value === v ? 'bg-navy-900 text-white ring-2 ring-offset-1 ring-navy-900' : 'bg-slate-100 text-slate-500'}`}>{v}</button>
+        ))}
+      </div>
+      <p className="mt-1 text-xs h-4 text-navy-900">{value ? label(value) : ' '}</p>
+    </div>
+  )
+}
+
 export default function SessionForm({ athleteId, date, enteredBy, onSaved, compact = false }:
   { athleteId: string; date: string; enteredBy: string; onSaved?: () => void; compact?: boolean }) {
   const plan = dayPlan(date)
@@ -48,6 +66,7 @@ export default function SessionForm({ athleteId, date, enteredBy, onSaved, compa
     setStatus('saving')
     const row = { ...log, athlete_id: athleteId, date, entered_by: enteredBy, updated_at: new Date().toISOString() }
     delete (row as { id?: string }).id
+    if (row.rpe_borg == null) delete row.rpe_borg
     const { error } = await supabase.from('session_logs').upsert(row, { onConflict: 'athlete_id,date' })
     if (error) { setErr(error.message); setStatus('error'); return }
     setStatus('saved'); setExisting(true); onSaved?.()
@@ -100,6 +119,10 @@ export default function SessionForm({ athleteId, date, enteredBy, onSaved, compa
                 <input className="input w-24" type="number" inputMode="numeric" min={0} max={400}
                   value={log.duration_total ?? ''} onChange={(e) => set('duration_total', e.target.value ? +e.target.value : null)} />
                 <span className="text-sm text-slate-500">minuti totali</span>
+              </div>
+              <div className="rounded-xl bg-slate-50 px-3 py-2 space-y-1.5">
+                <div className="text-sm text-slate-600">Stessa seduta su <b>scala Borg 6-20</b> <span className="text-slate-400">(facoltativa)</span></div>
+                <BorgPicker value={log.rpe_borg} onChange={(v) => set('rpe_borg', v)} />
               </div>
             </section>
           )}

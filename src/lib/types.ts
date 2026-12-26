@@ -19,6 +19,7 @@ export interface SessionLog {
   duration_weights: number | null
   rpe_total: number | null
   duration_total: number | null
+  rpe_borg?: number | null
   absent: boolean
   notes: string | null
 }
