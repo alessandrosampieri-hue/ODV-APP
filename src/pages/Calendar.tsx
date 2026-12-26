@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useRole } from '../lib/auth'
 import { addDays, fmt, fromISO, toISO, today, weekday } from '../lib/dates'
-import type { LineupRow, Match, TrainingOverride, TrainingSlot } from '../lib/types'
+import type { LineupRow, Match, SessionLog, TrainingOverride, TrainingSlot } from '../lib/types'
 import { displayName, useAthletes } from '../lib/useAthletes'
 import { parseMatchesSheet, type ParsedMatch } from '../lib/matchImport'
 
@@ -72,7 +72,7 @@ export default function Calendar() {
       </div>
       {err && <p className="text-xs text-amber-600">{err}</p>}
 
-      {tab === 'stats' ? <LineupStats matches={matches} /> : (<>
+      {tab === 'stats' ? <><Attendance slots={slots} ovr={ovr} /><LineupStats matches={matches} /></> : (<>
         {canEdit && (
           <div className="flex flex-wrap gap-2">
             <button className="btn-ghost !py-2 text-sm" onClick={() => setPanel(panel === 'slots' ? '' : 'slots')}>Allenamenti fissi</button>
@@ -355,6 +355,58 @@ function LineupStats({ matches }: { matches: Match[] }) {
           </tbody>
         </table>
       </div>
+    </div>
+  )
+}
+
+/* ---------------- presenze agli allenamenti ---------------- */
+function Attendance({ slots, ovr }: { slots: TrainingSlot[]; ovr: TrainingOverride[] }) {
+  const { athletes } = useAthletes()
+  const [logs, setLogs] = useState<SessionLog[]>([])
+  useEffect(() => { supabase.from('session_logs').select('athlete_id,date,absent,rpe_total,rpe_weights').then(({ data }) => setLogs((data ?? []) as SessionLog[])) }, [])
+  const t = today()
+  // inizio: 1 settembre della stagione, ma non prima del primo dato inserito nell'app
+  const y = +t.slice(0, 4) - (+t.slice(5, 7) < 8 ? 1 : 0)
+  const firstLog = logs.map((l) => l.date).sort()[0]
+  const start = firstLog && firstLog > `${y}-09-01` ? firstLog : `${y}-09-01`
+  const dates: string[] = []
+  for (let d = start; d <= t; d = addDays(d, 1)) {
+    const held = slots.some((sl) => sl.active && sl.weekday === weekday(d) && !ovr.find((o) => o.date === d && o.slot_id === sl.id)?.cancelled)
+      || ovr.some((o) => o.date === d && !o.slot_id && !o.cancelled)
+    if (held) dates.push(d)
+  }
+  const set = new Set(dates)
+  const rows = athletes.map((a) => {
+    const mine = logs.filter((l) => l.athlete_id === a.id && set.has(l.date))
+    const pres = mine.filter((l) => !l.absent && (l.rpe_total !== null || l.rpe_weights !== null)).length
+    const abs = mine.filter((l) => l.absent).length
+    return { a, pres, abs, none: dates.length - pres - abs }
+  }).sort((x, y2) => y2.pres - x.pres)
+  if (!slots.length) return null
+  return (
+    <div className="space-y-2">
+      <div className="font-bold text-navy-900">Presenze agli allenamenti</div>
+      <p className="text-sm text-slate-500">Dal {fmt(start, { day: 'numeric', month: 'long' })} a oggi: <b>{dates.length}</b> allenamenti in calendario (annullati esclusi).</p>
+      <div className="card !p-0 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 text-xs text-slate-500"><tr>
+            <th className="p-2 text-left">Atleta</th><th className="p-2">Presente</th><th className="p-2">Assente</th><th className="p-2">Non compilato</th><th className="p-2">% presenze</th>
+          </tr></thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.map(({ a, pres, abs, none }) => {
+              const pct = dates.length ? Math.round((pres / dates.length) * 100) : 0
+              return (
+                <tr key={a.id}>
+                  <td className="p-2 font-semibold text-navy-900">{displayName(a)}</td>
+                  <td className="p-2 text-center font-bold">{pres}</td><td className="p-2 text-center">{abs}</td><td className="p-2 text-center text-slate-400">{none}</td>
+                  <td className="p-2"><div className="flex items-center gap-2"><div className="flex-1 h-2 rounded bg-slate-100 min-w-12"><div className="h-2 rounded bg-sky-brand" style={{ width: pct + '%' }} /></div><span className="w-9 text-right text-xs font-semibold">{pct}%</span></div></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-slate-400">Presente = ha inserito un RPE quel giorno. Assente = ha spuntato "non ero presente". Non compilato = nessun dato: può essere una presenza dimenticata, quindi la % è una stima per difetto.</p>
     </div>
   )
 }

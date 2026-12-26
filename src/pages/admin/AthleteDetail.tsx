@@ -6,6 +6,7 @@ import AthleteCharts from '../../components/AthleteCharts'
 import TestsView from '../../components/TestsView'
 import { displayName } from '../../lib/useAthletes'
 import Avatar from '../../components/Avatar'
+import { InjuryLog } from '../../components/InjuryLog'
 import { useRole } from '../../lib/auth'
 
 export default function AdminAthleteDetail() {
@@ -30,6 +31,7 @@ export default function AdminAthleteDetail() {
         </div>}
       </div>
       <AthleteCharts athleteId={p.id} weeks={16} />
+      <InjuryLog athleteId={p.id} />
       <h2 className="text-lg font-bold text-navy-900 pt-2">Test</h2>
       <TestsView athleteId={p.id} full />
     </div>

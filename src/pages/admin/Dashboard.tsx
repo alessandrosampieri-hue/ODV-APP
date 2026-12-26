@@ -7,6 +7,7 @@ import { displayName, useAthletes } from '../../lib/useAthletes'
 import type { SessionLog, Wellness } from '../../lib/types'
 import { WeeklyLoadChart } from '../../components/Charts'
 import BlockAlerts from '../../components/BlockAlerts'
+import { ActiveInjuries } from '../../components/InjuryLog'
 import { useRole } from '../../lib/auth'
 
 export default function AdminDashboard() {
@@ -43,6 +44,7 @@ export default function AdminDashboard() {
   return (
     <div className="space-y-5">
       {isAdmin && <BlockAlerts />}
+      <ActiveInjuries />
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-extrabold text-navy-900">Squadra</h1>
         <div className="flex items-center gap-1">
