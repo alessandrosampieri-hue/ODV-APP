@@ -102,3 +102,21 @@ export function parseCoachTemplate(data: unknown[][]): ImportedRow[] {
   }
   return out
 }
+
+/** Soglie di asimmetria DX-SN (differenza assoluta, cm).
+ *  Ankle: Hoch & McKeon 2011 riportano 1-2 cm in soggetti sani; errore di misura (SEM) ~0,4-0,6 cm.
+ *  Back stretch: nessuna soglia validata in cm: proposta pratica del preparatore/Claude. */
+export const ASYM: Record<string, { warn: number; flag: number; label: string }> = {
+  ankle_cm: { warn: 1.5, flag: 2, label: 'Ankle test' },
+  backscratch_cm: { warn: 3, flag: 5, label: 'Back stretch' },
+}
+export function asymmetry(results: TestResult[], code: string) {
+  const dx = bestOf(results, code, 'dx'), sn = bestOf(results, code, 'sn')
+  if (dx === null || sn === null) return null
+  const d = Math.abs(dx - sn), th = ASYM[code]
+  const level: 'ok' | 'warn' | 'flag' = d >= th.flag ? 'flag' : d >= th.warn ? 'warn' : 'ok'
+  // lato "peggiore": ankle = distanza minore; back stretch = distanza maggiore
+  const worse = d === 0 ? '' : code === 'ankle_cm' ? (dx < sn ? 'dx' : 'sn') : dx > sn ? 'dx' : 'sn'
+  return { dx, sn, d, level, worse }
+}
+export const asymClass = (l: 'ok' | 'warn' | 'flag') => (l === 'flag' ? 'bg-rose-100 text-rose-700' : l === 'warn' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-50 text-emerald-700')

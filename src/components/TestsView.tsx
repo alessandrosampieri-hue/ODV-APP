@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { supabase } from '../lib/supabase'
 import { fmt } from '../lib/dates'
-import { TESTS, fmtVal, sideLabel, valueFor, type TestDef, type TestResult, type TestSession } from '../lib/tests'
+import { ASYM, TESTS, asymClass, asymmetry, fmtVal, sideLabel, valueFor, type TestDef, type TestResult, type TestSession } from '../lib/tests'
 
 type Team = { test_session_id: string; test_code: string; side: string; avg_value: number; n: number }
 const HIDDEN = new Set(['height_shoes_cm', 'weight_shoes_kg'])
@@ -103,6 +103,26 @@ export default function TestsView({ athleteId, full = false }: { athleteId: stri
             </div>
           )
         })}
+        {full && (
+          <div className="card space-y-2">
+            <div><div className="font-bold text-navy-900">Asimmetrie DX-SN</div><div className="text-xs text-slate-400">differenza assoluta tra i lati, cm</div></div>
+            <table className="w-full text-sm">
+              <thead><tr className="text-xs text-slate-400"><th className="text-left font-normal"></th>{done.map((s) => <th key={s.id} className="text-right font-normal">{s.name}</th>)}</tr></thead>
+              <tbody>
+                {Object.entries(ASYM).map(([code, th]) => (
+                  <tr key={code} className="border-t border-slate-100">
+                    <td className="py-1.5">{th.label}</td>
+                    {done.map((s) => {
+                      const a = asymmetry(mine.filter((r) => r.test_session_id === s.id), code)
+                      return <td key={s.id} className="py-1.5 text-right">{a ? <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${asymClass(a.level)}`}>{fmtVal(a.d, 1)}{a.worse ? ` · ${sideLabel(a.worse)}↓` : ''}</span> : '–'}</td>
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="text-xs text-slate-400">Verde ok, giallo attenzione, rosso da segnalare. Ankle: giallo da 1,5 cm, rosso da 2 cm. Back stretch: giallo da 3 cm, rosso da 5 cm. "DX↓" = lato più limitato.</p>
+          </div>
+        )}
         {TESTS.filter((t) => !HIDDEN.has(t.code) && !GROUPED.has(t.code)).flatMap((t) => t.sides.map((side) => {
           const all = rowsFor(t, side)
           const fixed = (!full && FIXED.has(t.code)) || REACH.has(t.code)

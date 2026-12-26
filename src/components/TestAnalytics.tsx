@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { supabase } from '../lib/supabase'
 import { fmt } from '../lib/dates'
-import { TESTS, fmtVal, sideLabel, valueFor, type TestDef, type TestResult, type TestSession } from '../lib/tests'
+import { ASYM, TESTS, asymClass, asymmetry, fmtVal, sideLabel, valueFor, type TestDef, type TestResult, type TestSession } from '../lib/tests'
 import type { Profile } from '../lib/types'
 import { displayName, useAthletes } from '../lib/useAthletes'
 
@@ -161,9 +161,9 @@ export default function TestAnalytics() {
       <div className="card space-y-3">
         <div className="font-bold text-navy-900">Statistiche · {metric.label} ({metric.t.unit})</div>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-center">
-          <Kpi label={`Δ medio ${nameA}→${nameB}`} value={`${ch.meanD > 0 ? '+' : ''}${fmtVal(ch.meanD, dec + 1)}`} />
+          <Kpi label={`Δ medio ${nameA}→${nameB}`} value={`${ch.meanD > 0 ? '+' : ''}${fmtVal(ch.meanD, Math.min(dec + 1, 2))}`} />
           <Kpi label="Effect size (d)" value={fmtVal(ch.es, 2)} hint={esLabel(ch.es)} />
-          <Kpi label="Soglia minima (SWC)" value={`±${fmtVal(ch.swc, dec + 1)}`} hint="0,2 × DS iniziale" />
+          <Kpi label="Soglia minima (SWC)" value={`±${fmtVal(ch.swc, Math.min(dec + 1, 2))}`} hint="0,2 × DS iniziale" />
           <Kpi label="Migliorate" value={Number.isNaN(ch.improved) ? '–' : `${ch.improved}/${ch.n}`} />
           <Kpi label="Peggiorate" value={Number.isNaN(ch.worse) ? '–' : `${ch.worse}/${ch.n}`} />
         </div>
@@ -185,6 +185,8 @@ export default function TestAnalytics() {
 
       <TeamOverview sessions={sessions} a={a} b={b} change={change} />
 
+      <AsymTable athletes={athletes} sessions={sessions} b={b} results={results} />
+
       <Individual athletes={athletes} sessions={sessions} b={b} who={who} setWho={setWho} val={val} sessionStats={sessionStats} pool={pool} change={change} />
 
       <p className="text-xs text-slate-400 leading-relaxed">
@@ -199,6 +201,43 @@ export default function TestAnalytics() {
 function Help({ children }: { children: React.ReactNode }) {
   return <div className="mt-2 rounded-xl bg-sky-50 px-3 py-2 text-xs text-slate-600 leading-relaxed"><b className="text-navy-900">Come leggerlo · </b>{children}</div>
 }
+function AsymTable({ athletes, sessions, b, results }: { athletes: Profile[]; sessions: TestSession[]; b: string; results: TestResult[] }) {
+  const nameB = sessions.find((s) => s.id === b)?.name
+  const rows = athletes.map((p) => {
+    const rs = results.filter((r) => r.athlete_id === p.id && r.test_session_id === b)
+    return { p, v: Object.keys(ASYM).map((c) => asymmetry(rs, c)) }
+  }).filter((r) => r.v.some(Boolean))
+  if (!rows.length) return null
+  const count = (i: number, l: string) => rows.filter((r) => r.v[i]?.level === l).length
+  return (
+    <div className="card space-y-2">
+      <div className="font-bold text-navy-900">Asimmetrie DX-SN · {nameB}</div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-xs text-slate-400"><tr><th className="text-left font-normal">Atleta</th>{Object.values(ASYM).map((t) => <th key={t.label} className="font-normal" colSpan={3}>{t.label} (cm)</th>)}</tr>
+            <tr>{[''].concat(...Object.keys(ASYM).map(() => ['DX', 'SN', 'Diff'])).map((h, i) => <th key={i} className="font-normal">{h}</th>)}</tr></thead>
+          <tbody>
+            {rows.map(({ p, v }) => (
+              <tr key={p.id} className="border-t border-slate-100 text-center">
+                <td className="py-1.5 text-left font-semibold text-navy-900">{displayName(p)}</td>
+                {v.map((a, i) => a ? [
+                  <td key={i + 'd'} className={a.worse === 'dx' && a.level !== 'ok' ? 'font-bold' : ''}>{fmtVal(a.dx, 1)}</td>,
+                  <td key={i + 's'} className={a.worse === 'sn' && a.level !== 'ok' ? 'font-bold' : ''}>{fmtVal(a.sn, 1)}</td>,
+                  <td key={i + 'x'}><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${asymClass(a.level)}`}>{fmtVal(a.d, 1)}</span></td>,
+                ] : [<td key={i + 'a'}>–</td>, <td key={i + 'b'}>–</td>, <td key={i + 'c'}>–</td>])}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-sm text-slate-600">
+        {Object.values(ASYM).map((t, i) => <span key={t.label} className="mr-4">{t.label}: <b className="text-rose-600">{count(i, 'flag')}</b> da segnalare, <b className="text-amber-600">{count(i, 'warn')}</b> in attenzione</span>)}
+      </p>
+      <Help>Per ogni atleta la differenza assoluta tra destra e sinistra; in grassetto il lato più limitato (ankle: distanza minore dal muro; back stretch: pugni più distanti). <b>Ankle test</b>: nei soggetti sani la differenza tra i lati è di solito 1-2 cm e l'errore di misura è circa 0,5 cm, quindi giallo da 1,5 cm e rosso da 2 cm. <b>Back stretch</b>: in letteratura non c'è una soglia validata in cm. Ho messo giallo da 3 e rosso da 5 cm come regola pratica, e in pallavolo un po' di asimmetria della spalla che attacca è attesa. Il rosso non è una diagnosi: segnala chi ricontrollare.</Help>
+    </div>
+  )
+}
+
 const esLabel = (es: number) => (Number.isNaN(es) ? '' : Math.abs(es) < 0.2 ? 'trascurabile' : Math.abs(es) < 0.5 ? 'piccolo' : Math.abs(es) < 0.8 ? 'medio' : 'grande')
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return <div className="rounded-xl bg-slate-50 p-2"><div className="text-[11px] text-slate-500">{label}</div><div className="text-lg font-extrabold text-navy-900">{value}</div>{hint && <div className="text-[10px] text-slate-400">{hint}</div>}</div>
@@ -237,7 +276,7 @@ function TeamOverview({ sessions, a, b, change }: { sessions: TestSession[]; a: 
             {rows.map(({ m, c }) => (
               <tr key={m.key} className="border-t border-slate-100 text-center">
                 <td className="py-1.5 text-left">{m.label} <span className="text-xs text-slate-400">{m.t.unit}</span></td>
-                <td>{c.n}</td><td className="font-semibold">{c.meanD > 0 ? '+' : ''}{fmtVal(c.meanD, m.t.decimals + 1)}</td><td>{fmtVal(signed(m.t, c.es), 2)}</td>
+                <td>{c.n}</td><td className="font-semibold">{c.meanD > 0 ? '+' : ''}{fmtVal(c.meanD, Math.min(m.t.decimals + 1, 2))}</td><td>{fmtVal(signed(m.t, c.es), 2)}</td>
                 <td className="text-emerald-600 font-semibold">{c.improved}</td><td className="text-slate-400">{c.n - c.improved - c.worse}</td><td className="text-rose-600 font-semibold">{c.worse}</td>
               </tr>
             ))}
