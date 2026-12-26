@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase'
 import { TRAINING_DAYS, addDays, fmt, fmtLong, mondayOf, today, weekday, weekdayName } from '../../lib/dates'
 import SessionForm from '../../components/SessionForm'
 import WellnessForm from '../../components/WellnessForm'
+import PushToggle from '../../components/PushToggle'
 import type { BlockSession, Match, TrainingOverride, TrainingSlot } from '../../lib/types'
 
 interface TodayInfo {
@@ -124,6 +125,8 @@ export default function AthleteHome() {
           <div className="text-sm">Recupera bene. Il calendario completo è nella sezione Calendario.</div>
         </div>
       )}
+
+      <PushToggle userId={profile.id} />
 
       <div className="pt-2">
         <button className="text-sm text-slate-400 hover:text-sky-brand" onClick={() => setLate(!late)}>{late ? '▾' : '▸'} Ti sei dimenticata di segnare un allenamento?</button>
