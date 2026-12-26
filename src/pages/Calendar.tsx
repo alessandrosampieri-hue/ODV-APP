@@ -23,6 +23,7 @@ export default function Calendar() {
   const [matches, setMatches] = useState<Match[]>([])
   const [edit, setEdit] = useState<Ev | null>(null)
   const [panel, setPanel] = useState<'' | 'slots' | 'match' | 'import'>('')
+  const [view, setView] = useState<'train' | 'match'>('train')
   const [err, setErr] = useState('')
 
   const load = async () => {
@@ -41,18 +42,18 @@ export default function Calendar() {
     const out: { date: string; events: Ev[] }[] = []
     for (let d = first; d.slice(0, 7) === month; d = addDays(d, 1)) {
       const evs: Ev[] = []
-      for (const s of slots.filter((x) => x.active && x.weekday === weekday(d))) {
+      if (view === 'train') for (const s of slots.filter((x) => x.active && x.weekday === weekday(d))) {
         const o = ovr.find((x) => x.date === d && x.slot_id === s.id) ?? null
         evs.push({ kind: 'training', date: d, time: hm(o?.time ?? s.time), venue: o?.venue ?? s.venue, note: o?.note ?? null, cancelled: !!o?.cancelled, slot: s, override: o })
       }
-      for (const o of ovr.filter((x) => x.date === d && !x.slot_id))
+      if (view === 'train') for (const o of ovr.filter((x) => x.date === d && !x.slot_id))
         evs.push({ kind: 'training', date: d, time: hm(o.time), venue: o.venue ?? '', note: o.note, cancelled: o.cancelled, slot: null, override: o })
-      for (const m of matches.filter((x) => x.date === d)) evs.push({ kind: 'match', date: d, time: hm(m.time), match: m })
+      if (view === 'match') for (const m of matches.filter((x) => x.date === d)) evs.push({ kind: 'match', date: d, time: hm(m.time), match: m })
       evs.sort((x, y) => x.time.localeCompare(y.time))
       if (evs.length) out.push({ date: d, events: evs })
     }
     return out
-  }, [month, slots, ovr, matches])
+  }, [month, slots, ovr, matches, view])
 
   const shift = (n: number) => { const d = fromISO(`${month}-01`); d.setMonth(d.getMonth() + n); setMonth(toISO(d).slice(0, 7)) }
   const monthLabel = fromISO(`${month}-01`).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
@@ -73,15 +74,23 @@ export default function Calendar() {
       {err && <p className="text-xs text-amber-600">{err}</p>}
 
       {tab === 'stats' ? <><Attendance slots={slots} ovr={ovr} /><LineupStats matches={matches} /></> : (<>
+        <div className="grid grid-cols-2 gap-2">
+          {(['train', 'match'] as const).map((k) => (
+            <button key={k} onClick={() => { setView(k); setPanel('') }}
+              className={`rounded-2xl py-3 font-bold text-base border-2 transition ${view === k ? 'bg-navy-900 text-white border-navy-900 shadow' : 'bg-white text-navy-900 border-slate-200'}`}>
+              {k === 'train' ? '💪 Allenamenti' : '🏐 Partite'}
+            </button>
+          ))}
+        </div>
         {canEdit && (
           <div className="flex flex-wrap gap-2">
-            <button className="btn-ghost !py-2 text-sm" onClick={() => setPanel(panel === 'slots' ? '' : 'slots')}>Allenamenti fissi</button>
-            <button className="btn-ghost !py-2 text-sm" onClick={() => setPanel(panel === 'match' ? '' : 'match')}>+ Partita / allenamento extra</button>
-            <button className="btn-ghost !py-2 text-sm" onClick={() => setPanel(panel === 'import' ? '' : 'import')}>📥 Importa partite da Excel</button>
+            {view === 'train' && <button className="btn-ghost !py-2 text-sm" onClick={() => setPanel(panel === 'slots' ? '' : 'slots')}>Allenamenti fissi</button>}
+            <button className="btn-ghost !py-2 text-sm" onClick={() => setPanel(panel === 'match' ? '' : 'match')}>{view === 'train' ? '+ Allenamento extra' : '+ Partita'}</button>
+            {view === 'match' && <button className="btn-ghost !py-2 text-sm" onClick={() => setPanel(panel === 'import' ? '' : 'import')}>📥 Importa partite da Excel</button>}
           </div>
         )}
         {panel === 'slots' && <SlotsEditor slots={slots} onDone={() => { load() }} />}
-        {panel === 'match' && <AddEvent onDone={() => { setPanel(''); load() }} />}
+        {panel === 'match' && <AddEvent key={view} initial={view === 'train' ? 'training' : 'match'} onDone={() => { setPanel(''); load() }} />}
         {panel === 'import' && <ImportMatches existing={matches} onDone={() => { setPanel(''); load() }} />}
 
         <div className="card flex items-center justify-between !py-2">
@@ -121,7 +130,7 @@ export default function Calendar() {
               </div>
             </div>
           ))}
-          {!days.length && <p className="card text-center text-slate-400">Nessun evento in questo mese.</p>}
+          {!days.length && <p className="card text-center text-slate-400">{view === 'train' ? 'Nessun allenamento' : 'Nessuna partita'} in questo mese.</p>}
         </div>
       </>)}
       {edit && <EditEvent ev={edit} onClose={() => { setEdit(null); load() }} />}
@@ -174,8 +183,8 @@ function SlotsEditor({ slots, onDone }: { slots: TrainingSlot[]; onDone: () => v
 }
 
 /* ---------------- admin: nuova partita o allenamento extra ---------------- */
-function AddEvent({ onDone }: { onDone: () => void }) {
-  const [kind, setKind] = useState<'match' | 'training'>('match')
+function AddEvent({ onDone, initial = 'match' }: { onDone: () => void; initial?: 'match' | 'training' }) {
+  const [kind, setKind] = useState<'match' | 'training'>(initial)
   const [f, setF] = useState({ date: today(), time: '', opponent: '', home: true, venue: '', notes: '' })
   const [msg, setMsg] = useState('')
   const add = async (e: React.FormEvent) => {
