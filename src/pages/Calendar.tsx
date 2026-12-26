@@ -333,22 +333,22 @@ function LineupStats({ matches }: { matches: Match[] }) {
     const mine = rows.filter((r) => r.athlete_id === a.id)
     const tit = mine.filter((r) => r.status === 'titolare').length
     const ent = mine.filter((r) => r.status === 'entrata').length
-    const pan = mine.filter((r) => r.status === 'panchina').length
-    return { a, tit, ent, pan, conv: tit + ent + pan }
+    const pan = Math.max(0, played.length - tit - ent)
+    return { a, tit, ent, pan }
   }).sort((x, y) => y.tit - x.tit || y.ent - x.ent)
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-500">Partite con formazione inserita: <b>{played.length}</b>. Visibile solo a te e allo staff.</p>
+      <p className="text-sm text-slate-500">Partite con formazione inserita: <b>{played.length}</b>. Visibile solo a te e allo staff. Titolare include il libero; "non entrata" conta anche le assenze.</p>
       <div className="card !p-0 overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-xs text-slate-500"><tr>
-            <th className="p-2 text-left">Atleta</th><th className="p-2">Titolare</th><th className="p-2">Entrata</th><th className="p-2">Panchina</th><th className="p-2">Convocata</th><th className="p-2">% titolare</th>
+            <th className="p-2 text-left">Atleta</th><th className="p-2">Titolare</th><th className="p-2">Entrata</th><th className="p-2">Non entrata</th><th className="p-2">% titolare</th>
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {stat.map(({ a, tit, ent, pan, conv }) => (
+            {stat.map(({ a, tit, ent, pan }) => (
               <tr key={a.id}>
                 <td className="p-2 font-semibold text-navy-900">{displayName(a)} <span className="text-xs font-normal text-slate-400">{a.position ?? ''}</span></td>
-                <td className="p-2 text-center font-bold">{tit}</td><td className="p-2 text-center">{ent}</td><td className="p-2 text-center text-slate-400">{pan}</td><td className="p-2 text-center">{conv}</td>
+                <td className="p-2 text-center font-bold">{tit}</td><td className="p-2 text-center">{ent}</td><td className="p-2 text-center text-slate-400">{pan}</td>
                 <td className="p-2 text-center">{played.length ? Math.round((tit / played.length) * 100) + '%' : '–'}</td>
               </tr>
             ))}
