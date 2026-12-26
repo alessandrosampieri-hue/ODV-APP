@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../lib/auth'
-import Logo from '../components/Logo'
+import Logo, { Credit } from '../components/Logo'
 
 export default function Login() {
   const { signIn } = useAuth()
@@ -22,9 +22,9 @@ export default function Login() {
       <div className="absolute -bottom-32 -left-20 w-80 h-80 rounded-full bg-sky-brand/30 blur-3xl" />
       <form onSubmit={submit} className="relative w-full max-w-sm">
         <div className="flex flex-col items-center text-white mb-8">
-          <Logo className="w-20 h-20 drop-shadow-xl" />
+          <Logo className="w-28 h-28 drop-shadow-xl ring-4 ring-white/10" />
           <h1 className="mt-4 text-3xl font-extrabold tracking-tight">ODV app</h1>
-          <p className="text-sky-200/80 text-sm">Monitoraggio carichi · Pallavolo</p>
+          <p className="text-sky-200/80 text-sm">ODV Rio-Saonara · Monitoraggio carichi</p>
         </div>
         <div className="bg-white rounded-3xl p-6 shadow-2xl space-y-4">
           <div>
@@ -41,6 +41,7 @@ export default function Login() {
           <button className="btn-primary w-full" disabled={busy}>{busy ? 'Accesso…' : 'Entra'}</button>
           <p className="text-xs text-slate-400 text-center">Hai dimenticato il codice? Chiedilo al preparatore.</p>
         </div>
+        <div className="mt-6"><Credit dark /></div>
       </form>
     </div>
   )

@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useAuth } from '../lib/auth'
-import Logo from './Logo'
+import Logo, { Credit } from './Logo'
 
 const Icon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
@@ -64,7 +64,7 @@ export default function Layout({ children, mode = 'athlete' }: { children: React
         </div>
         <div className="h-1 bg-gradient-to-r from-sky-brand via-rosa to-navy-900" />
       </header>
-      <main className="max-w-5xl mx-auto px-4 py-5">{children}</main>
+      <main className="max-w-5xl mx-auto px-4 py-5">{children}<div className="mt-10 mb-2"><Credit /></div></main>
       <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-slate-200 pb-[env(safe-area-inset-bottom)]">
         <div className="flex">
           {items.map((it) => (
