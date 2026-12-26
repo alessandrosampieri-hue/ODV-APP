@@ -36,26 +36,18 @@ export default function PushToggle({ userId }: { userId: string }) {
       await supabase.functions.invoke('notify', { body: { action: 'test' } })
     } catch (e) { setMsg((e as Error).message) }
   }
-  const disable = async () => {
-    const reg = await navigator.serviceWorker.getRegistration()
-    const sub = await reg?.pushManager.getSubscription()
-    if (sub) { await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe() }
-    setState('off')
-  }
 
   if (state === 'loading' || state === 'unsupported' || state === 'on') return null
   return (
     <div className="card flex items-center gap-3 text-sm">
       <div className="text-2xl">🔔</div>
       <div className="flex-1">
-        {state === 'on' && <><b className="text-navy-900">Promemoria attivi</b><div className="text-slate-500">Il lunedì ti ricordiamo il questionario wellness.</div></>}
         {state === 'off' && <><b className="text-navy-900">Promemoria del lunedì</b><div className="text-slate-500">Una notifica per ricordarti il questionario wellness.</div></>}
         {state === 'denied' && <div className="text-slate-500">Notifiche bloccate: riattivale dalle impostazioni del telefono per questa app.</div>}
         {state === 'ios-install' && <div className="text-slate-500">Su iPhone le notifiche funzionano solo dall'app installata: tocca <b>Condividi → Aggiungi alla schermata Home</b>, poi apri ODV app da lì.</div>}
         {msg && <div className="text-rosa text-xs mt-1">{msg}</div>}
       </div>
       {state === 'off' && <button className="btn-accent !py-2" onClick={enable}>Attiva</button>}
-      {state === 'on' && <button className="text-xs text-slate-400" onClick={disable}>disattiva</button>}
     </div>
   )
 }
