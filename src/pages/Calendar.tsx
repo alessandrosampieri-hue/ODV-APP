@@ -332,6 +332,8 @@ function ImportMatches({ existing, onDone }: { existing: Match[]; onDone: () => 
 }
 
 /* ---------------- statistiche formazioni ---------------- */
+const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) + '%' : '–')
+
 function LineupStats({ matches }: { matches: Match[] }) {
   const { athletes } = useAthletes()
   const [rows, setRows] = useState<LineupRow[]>([])
@@ -347,18 +349,20 @@ function LineupStats({ matches }: { matches: Match[] }) {
   }).sort((x, y) => y.tit - x.tit || y.ent - x.ent)
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-500">Partite con formazione inserita: <b>{played.length}</b>. Visibile solo a te e allo staff. Titolare include il libero; "non entrata" conta anche le assenze.</p>
+      <p className="text-sm text-slate-500">Partite con formazione inserita: <b>{played.length}</b>. Visibile solo a te e allo staff. Titolare include il libero; "non entrata" conta anche le assenze. % in campo = titolare + entrata.</p>
       <div className="card !p-0 overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-xs text-slate-500"><tr>
-            <th className="p-2 text-left">Atleta</th><th className="p-2">Titolare</th><th className="p-2">Entrata</th><th className="p-2">Non entrata</th><th className="p-2">% titolare</th>
+            <th className="p-2 text-left">Atleta</th><th className="p-2">Titolare</th><th className="p-2">Entrata</th><th className="p-2">Non entrata</th><th className="p-2">% titolare</th><th className="p-2">% entrata</th><th className="p-2">% in campo</th>
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
             {stat.map(({ a, tit, ent, pan }) => (
               <tr key={a.id}>
                 <td className="p-2 font-semibold text-navy-900">{displayName(a)} <span className="text-xs font-normal text-slate-400">{a.position ?? ''}</span></td>
                 <td className="p-2 text-center font-bold">{tit}</td><td className="p-2 text-center">{ent}</td><td className="p-2 text-center text-slate-400">{pan}</td>
-                <td className="p-2 text-center">{played.length ? Math.round((tit / played.length) * 100) + '%' : '–'}</td>
+                <td className="p-2 text-center">{pct(tit, played.length)}</td>
+                <td className="p-2 text-center">{pct(ent, played.length)}</td>
+                <td className="p-2 text-center font-semibold text-navy-900">{pct(tit + ent, played.length)}</td>
               </tr>
             ))}
           </tbody>
