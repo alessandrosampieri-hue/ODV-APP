@@ -21,7 +21,7 @@ export default function Layout({ children, mode = 'athlete' }: { children: React
   const items = mode === 'admin'
     ? [
         { to: '/', label: 'Squadra', icon: I.home },
-        { to: '/atlete', label: 'Atlete', icon: I.team },
+        { to: '/atlete', label: 'Atlete e Staff', icon: I.team },
         { to: '/schede', label: 'Schede', icon: I.list },
         { to: '/inserisci', label: 'Inserisci', icon: I.plus },
         { to: '/test', label: 'Test', icon: I.test },

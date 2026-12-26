@@ -2,7 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fmt, fmtLong, today } from '../lib/dates'
 import { dateRange, defaultOccurrence, occurrences } from '../lib/blocks'
-import type { Block, BlockExercise, BlockSession, ExerciseLog } from '../lib/types'
+import type { Block, BlockExercise, BlockSession, ExerciseLog, SetEntry } from '../lib/types'
+
+const BANDS = ['giallo', 'rosso', 'verde', 'blu', 'nero', 'viola', 'grigio', 'arancione']
+/** numero di serie dalla prescrizione: "3" → 3, "3-4" → 4 */
+const setsFrom = (s?: string | null) => { const n = Math.max(0, ...((s ?? '').match(/\d+/g) ?? []).map(Number)); return Math.min(n || 1, 12) }
 
 interface Props {
   athleteId: string
@@ -12,7 +16,7 @@ interface Props {
   initialSession?: string
 }
 
-type Draft = Pick<ExerciseLog, 'load_kg' | 'modified' | 'sets' | 'reps' | 'reason' | 'substitute_name' | 'notes'> & { touched?: boolean }
+type Draft = Pick<ExerciseLog, 'load_kg' | 'set_data' | 'modified' | 'sets' | 'reps' | 'reason' | 'substitute_name' | 'notes'> & { touched?: boolean }
 
 export default function WorkoutView({ athleteId, isAdmin = false, blockId, initialDate, initialSession }: Props) {
   const [blocks, setBlocks] = useState<Block[]>([])
@@ -24,6 +28,7 @@ export default function WorkoutView({ athleteId, isAdmin = false, blockId, initi
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [status, setStatus] = useState('')
   const [loaded, setLoaded] = useState(false)
+  const [showPast, setShowPast] = useState(false)
   const t = today()
 
   // schede assegnate
@@ -91,7 +96,7 @@ export default function WorkoutView({ athleteId, isAdmin = false, blockId, initi
 
   const ses = sessions.find((s) => s.id === sesId)
   const range = ranges[block.id]
-  const get = (id: string): Draft => drafts[id] ?? { load_kg: null, modified: false, sets: null, reps: null, reason: null, substitute_name: null, notes: null }
+  const get = (id: string): Draft => drafts[id] ?? { load_kg: null, set_data: null, modified: false, sets: null, reps: null, reason: null, substitute_name: null, notes: null }
   const upd = (id: string, patch: Partial<Draft>) => { setDrafts({ ...drafts, [id]: { ...get(id), ...patch, touched: true } }); setStatus('') }
 
   const save = async () => {
@@ -99,7 +104,8 @@ export default function WorkoutView({ athleteId, isAdmin = false, blockId, initi
       const d = get(e.id)
       return {
         athlete_id: athleteId, block_exercise_id: e.id, session_date: date,
-        load_kg: d.load_kg, modified: d.modified,
+        load_kg: d.set_data?.some((x) => x.kg !== null) ? Math.max(...d.set_data.filter((x) => x.kg !== null).map((x) => x.kg!)) : d.load_kg,
+        set_data: d.set_data, modified: d.modified,
         sets: d.modified ? d.sets : null, reps: d.modified ? d.reps : null, reason: d.modified ? d.reason : null,
         substitute_name: d.substitute_name, notes: d.notes,
       }
@@ -114,17 +120,44 @@ export default function WorkoutView({ athleteId, isAdmin = false, blockId, initi
 
   const dirty = Object.values(drafts).some((d) => d.touched)
 
+  const isPast = (b: Block) => !!ranges[b.id] && ranges[b.id]![1] < t
+  const current = blocks.filter((b) => !isPast(b))
+  const past = blocks.filter(isPast)
+  const label = (b: Block) => { const r = ranges[b.id]; return r ? (r[0] === r[1] ? fmt(r[0]) : `${fmt(r[0])} – ${fmt(r[1])}`) : 'date da fissare' }
+
   return (
     <div className="space-y-4">
+      {(current.length > 1 || past.length > 0) && (
+        <div className="space-y-2">
+          {current.length > 0 && <div className="text-xs font-bold uppercase tracking-wider text-slate-500">In corso</div>}
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {current.map((b) => (
+              <button key={b.id} onClick={() => setBlock(b)} className={`shrink-0 text-left rounded-xl px-3 py-2 ${b.id === block.id ? 'bg-navy-900 text-white' : 'bg-white ring-1 ring-slate-200'}`}>
+                <div className="font-semibold text-sm">{b.name}</div><div className="text-[11px] opacity-70">{label(b)}</div>
+              </button>
+            ))}
+          </div>
+          {past.length > 0 && (
+            <div>
+              <button className="text-sm text-sky-brand" onClick={() => setShowPast(!showPast)}>{showPast ? '▾' : '▸'} Schede precedenti ({past.length})</button>
+              {showPast && (
+                <div className="flex gap-2 overflow-x-auto pb-1 mt-2">
+                  {past.map((b) => (
+                    <button key={b.id} onClick={() => setBlock(b)} className={`shrink-0 text-left rounded-xl px-3 py-2 ${b.id === block.id ? 'bg-slate-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                      <div className="font-semibold text-sm">{b.name}</div><div className="text-[11px] opacity-70">{label(b)}</div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       <div className="rounded-2xl bg-gradient-to-br from-navy-950 to-navy-800 text-white p-4">
         <div className="flex items-start justify-between gap-2">
           <div>
             <div className="text-xs uppercase tracking-wider text-sky-200/80">{block.phase ?? 'Scheda'}</div>
-            {blocks.length > 1 ? (
-              <select className="bg-transparent font-bold text-lg -ml-1 outline-none" value={block.id} onChange={(e) => setBlock(blocks.find((b) => b.id === e.target.value) ?? null)}>
-                {blocks.map((b) => <option key={b.id} value={b.id} className="text-slate-900">{b.name}</option>)}
-              </select>
-            ) : <div className="font-bold text-lg">{block.name}</div>}
+            <div className="font-bold text-lg">{block.name}{isPast(block) && <span className="ml-2 chip bg-white/15 text-white/80">conclusa</span>}</div>
             {range && <div className="text-xs text-white/60">{range[0] === range[1] ? fmt(range[0]) : `${fmt(range[0])} – ${fmt(range[1])}`}</div>}
           </div>
           <div className="flex items-center gap-1 bg-white/10 rounded-xl p-1">
@@ -176,13 +209,7 @@ export default function WorkoutView({ athleteId, isAdmin = false, blockId, initi
               </div>
 
               <div className="flex items-center gap-3 flex-wrap">
-                {e.has_load && (
-                  <div className="flex items-center gap-1.5">
-                    <input className="input !w-24 text-center font-semibold" type="number" inputMode="decimal" step="0.5" placeholder="peso"
-                      value={d.load_kg ?? ''} onChange={(ev) => upd(e.id, { load_kg: ev.target.value === '' ? null : +ev.target.value })} />
-                    <span className="text-sm text-slate-500">kg</span>
-                  </div>
-                )}
+                {e.has_load && <span className="text-xs text-slate-400">{e.load_type === 'elastico' ? 'Scrivi il colore dell\'elastico per ogni serie' : 'Scrivi il peso di ogni serie'}</span>}
                 {!e.has_load && (
                   <label className="flex items-center gap-2 text-sm text-slate-600">
                     <input type="checkbox" className="accent-navy-900 w-5 h-5" checked={!!drafts[e.id]} onChange={() => upd(e.id, {})} /> Fatto
@@ -194,6 +221,37 @@ export default function WorkoutView({ athleteId, isAdmin = false, blockId, initi
                   Ho modificato
                 </label>
               </div>
+
+              {e.has_load && (() => {
+                const n = d.modified && d.sets ? Math.min(d.sets, 12) : setsFrom(p?.sets)
+                const rows: SetEntry[] = Array.from({ length: n }, (_, k) => d.set_data?.[k] ?? { kg: k === 0 && d.load_kg !== null && !d.set_data ? d.load_kg : null, band: null })
+                const setRow = (k: number, patch: Partial<SetEntry>) => upd(e.id, { set_data: rows.map((r, j) => (j === k ? { ...r, ...patch } : r)) })
+                const elastic = e.load_type === 'elastico'
+                return (
+                  <div className="space-y-1.5">
+                    {rows.map((r, k) => (
+                      <div key={k} className="flex items-center gap-2">
+                        <span className="w-16 text-xs font-semibold text-slate-500">Serie {k + 1}</span>
+                        {elastic ? (
+                          <>
+                            <input className="input !py-1.5 !w-36" list="odv-bands" placeholder={k > 0 && rows[k - 1].band ? rows[k - 1].band! : 'colore'} value={r.band ?? ''} onChange={(ev) => setRow(k, { band: ev.target.value || null })} />
+                          </>
+                        ) : (
+                          <>
+                            <input className="input !py-1.5 !w-24 text-center font-semibold" type="number" inputMode="decimal" step="0.5"
+                              placeholder={k > 0 && rows[k - 1].kg !== null ? String(rows[k - 1].kg) : 'kg'} value={r.kg ?? ''} onChange={(ev) => setRow(k, { kg: ev.target.value === '' ? null : +ev.target.value })} />
+                            <span className="text-sm text-slate-500">kg</span>
+                          </>
+                        )}
+                        {k > 0 && (elastic ? !r.band && rows[k - 1].band : r.kg === null && rows[k - 1].kg !== null) && (
+                          <button type="button" className="text-xs text-sky-brand" onClick={() => setRow(k, elastic ? { band: rows[k - 1].band } : { kg: rows[k - 1].kg })}>= come prima</button>
+                        )}
+                      </div>
+                    ))}
+                    {!elastic && <p className="text-[11px] text-slate-400">Peso <b>totale</b>: se usi il bilanciere conta anche i suoi 20 kg (es. bilanciere + 2 dischi da 10 = 40 kg).</p>}
+                  </div>
+                )
+              })()}
 
               {d.modified && (
                 <div className="grid grid-cols-4 gap-2 bg-rosa-soft/50 p-2 rounded-xl">
@@ -210,6 +268,7 @@ export default function WorkoutView({ athleteId, isAdmin = false, blockId, initi
           </div>
         )
       })}
+      <datalist id="odv-bands">{BANDS.map((b) => <option key={b} value={b} />)}</datalist>
       {!ex.length && <p className="text-center text-slate-400 text-sm">Nessun esercizio in questa seduta.</p>}
 
       {ex.length > 0 && (

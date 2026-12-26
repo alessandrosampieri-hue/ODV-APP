@@ -25,7 +25,7 @@ export const TESTS: TestDef[] = [
   { code: 'elev_block_cm', label: 'Elevazione a muro', unit: 'cm', sides: [''], trials: 1, better: 'up', decimals: 0, derived: true, hint: 'salto a muro − reach 2 mani iniziale' },
   { code: 'ttest_s', label: 'T-test', unit: 's', sides: ['dx', 'sn'], trials: 1, better: 'down', decimals: 2, hint: 'più basso = meglio' },
   { code: 'medball_m', label: 'Lancio palla medica 3 kg', unit: 'm', sides: [''], trials: 1, better: 'up', decimals: 2, hint: 'potenza arti superiori' },
-  { code: 'ankle_cm', label: 'Ankle test (piede-muro)', unit: 'cm', sides: ['dx', 'sn'], trials: 1, better: 'up', decimals: 1 },
+  { code: 'ankle_cm', label: 'Ankle test (piede-muro)', unit: 'cm', sides: ['dx', 'sn'], trials: 1, better: 'up', decimals: 1, hint: 'più alto = meglio' },
   { code: 'backscratch_cm', label: 'Back stretch (pugni)', unit: 'cm', sides: ['dx', 'sn'], trials: 1, better: 'down', decimals: 1, hint: 'distanza tra i pugni, più basso = meglio' },
   { code: 'squat_load_kg', label: 'Squat · carico', unit: 'kg', sides: [''], trials: 1, better: null, decimals: 1 },
   { code: 'squat_reps', label: 'Squat · ripetizioni', unit: 'rip', sides: [''], trials: 1, better: null, decimals: 0 },

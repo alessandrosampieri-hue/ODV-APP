@@ -82,8 +82,11 @@ export interface BlockExercise {
   rest: string | null
   notes: string | null
   has_load: boolean
+  load_type?: 'kg' | 'elastico'
   prescriptions: Prescription[]
 }
+
+export interface SetEntry { kg: number | null; band: string | null }
 
 export interface ExerciseLog {
   id?: string
@@ -93,6 +96,7 @@ export interface ExerciseLog {
   sets: number | null
   reps: string | null
   load_kg: number | null
+  set_data?: SetEntry[] | null
   modified: boolean
   reason: string | null
   substitute_name: string | null

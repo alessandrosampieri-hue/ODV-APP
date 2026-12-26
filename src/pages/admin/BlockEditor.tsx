@@ -72,7 +72,7 @@ export default function BlockEditor() {
     const last = sesExercises[sesExercises.length - 1]
     setExercises([...exercises, {
       id: uid(), block_session_id: activeSes, section: last?.section ?? 'Parte centrale', sort: (last?.sort ?? -1) + 1,
-      name: '', video_url: null, tut: null, intensity: null, rest: null, notes: null, has_load: true, prescriptions: [],
+      name: '', video_url: null, tut: null, intensity: null, rest: null, notes: null, has_load: true, load_type: 'kg', prescriptions: [],
     }]); touch()
   }
   const removeExercise = (e: BlockExercise) => {
@@ -185,7 +185,11 @@ export default function BlockEditor() {
                     <div><label className="label !text-xs">Recupero</label><input className="input !py-1.5" placeholder="90''" value={e.rest ?? ''} onChange={(ev) => updEx(e.id, { rest: ev.target.value || null })} /></div>
                     <div><label className="label !text-xs">TUT</label><input className="input !py-1.5" placeholder="3-0-1" value={e.tut ?? ''} onChange={(ev) => updEx(e.id, { tut: ev.target.value || null })} /></div>
                     <div><label className="label !text-xs">Intensità</label><input className="input !py-1.5" placeholder="Buff +2" value={e.intensity ?? ''} onChange={(ev) => updEx(e.id, { intensity: ev.target.value || null })} /></div>
-                    <label className="flex items-center gap-2 text-xs text-slate-600 mt-5"><input type="checkbox" className="accent-rosa w-4 h-4" checked={e.has_load} onChange={(ev) => updEx(e.id, { has_load: ev.target.checked })} />Chiedi il peso</label>
+                    <div><label className="label !text-xs">L'atleta registra</label>
+                      <select className="input !py-1.5" value={!e.has_load ? 'fatto' : e.load_type === 'elastico' ? 'elastico' : 'kg'}
+                        onChange={(ev) => updEx(e.id, ev.target.value === 'fatto' ? { has_load: false } : { has_load: true, load_type: ev.target.value as 'kg' | 'elastico' })}>
+                        <option value="kg">Peso per serie (kg)</option><option value="elastico">Elastico per serie (colore)</option><option value="fatto">Solo "fatto"</option>
+                      </select></div>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="text-sm">
@@ -337,7 +341,7 @@ function Register({ block, sessions, exercises }: { block: Block; sessions: Bloc
                   const l = logs.find((x) => x.athlete_id === a.id && x.block_exercise_id === e.id)
                   return (
                     <td key={e.id} className={`p-2 text-center ${l?.modified ? 'bg-rosa-soft text-rosa font-semibold' : ''}`} title={l?.reason ?? ''}>
-                      {l ? (l.load_kg !== null ? `${l.load_kg} kg` : '✓') : <span className="text-slate-300">–</span>}
+                      {l ? (l.set_data?.some((x) => x.kg !== null || x.band) ? <span className="text-xs">{l.set_data.map((x) => (x.band ? x.band : x.kg ?? '–')).join(' · ')}{l.set_data.some((x) => x.kg !== null) ? ' kg' : ''}</span> : l.load_kg !== null ? `${l.load_kg} kg` : '✓') : <span className="text-slate-300">–</span>}
                       {l?.modified && <div className="text-[10px]">{l.sets}×{l.reps}</div>}
                     </td>
                   )

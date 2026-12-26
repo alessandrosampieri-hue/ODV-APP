@@ -103,7 +103,7 @@ export default function TestsView({ athleteId, full = false }: { athleteId: stri
             </div>
           )
         })}
-        {full && (
+        {(
           <div className="card space-y-2">
             <div><div className="font-bold text-navy-900">Asimmetrie DX-SN</div><div className="text-xs text-slate-400">differenza assoluta tra i lati, cm</div></div>
             <table className="w-full text-sm">

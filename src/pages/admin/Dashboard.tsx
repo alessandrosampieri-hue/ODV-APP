@@ -6,6 +6,8 @@ import { weeklyMetrics, wellnessTotal, wellnessZ } from '../../lib/metrics'
 import { displayName, useAthletes } from '../../lib/useAthletes'
 import type { SessionLog, Wellness } from '../../lib/types'
 import { WeeklyLoadChart } from '../../components/Charts'
+import BlockAlerts from '../../components/BlockAlerts'
+import { useRole } from '../../lib/auth'
 
 export default function AdminDashboard() {
   const { athletes } = useAthletes()
@@ -36,9 +38,11 @@ export default function AdminDashboard() {
   const teamTotal = weeklyMetrics(logs, 'total', from, week).map((w) => ({ ...w, load: athletes.length ? Math.round(w.load / athletes.length) : 0 }))
   const teamWeights = weeklyMetrics(logs, 'weights', from, week).map((w) => ({ ...w, load: athletes.length ? Math.round(w.load / athletes.length) : 0 }))
   const alerts = rows.filter((r) => r.flag || r.notes.length)
+  const { isAdmin } = useRole()
 
   return (
     <div className="space-y-5">
+      {isAdmin && <BlockAlerts />}
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-extrabold text-navy-900">Squadra</h1>
         <div className="flex items-center gap-1">

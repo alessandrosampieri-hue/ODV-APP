@@ -52,7 +52,7 @@ export default function AdminAthletes() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-extrabold text-navy-900">Atlete</h1>
+      <h1 className="text-2xl font-extrabold text-navy-900">{canEdit ? 'Atlete e Staff' : 'Atlete'}</h1>
       {!canEdit && <p className="text-sm text-slate-500">Sola lettura: tocca un nome per vedere carichi, wellness e test.</p>}
 
       {msg && <div className={`card ${msg.kind === 'ok' ? 'bg-emerald-50 ring-emerald-200 text-emerald-800' : 'bg-rosa-soft ring-rosa/30 text-rosa'} font-medium`}>
