@@ -73,15 +73,15 @@ export default function Calendar() {
       </div>
       {err && <p className="text-xs text-amber-600">{err}</p>}
 
-      {tab === 'stats' ? <><Attendance slots={slots} ovr={ovr} /><LineupStats matches={matches} /></> : (<>
-        <div className="grid grid-cols-2 gap-2">
-          {(['train', 'match'] as const).map((k) => (
-            <button key={k} onClick={() => { setView(k); setPanel('') }}
-              className={`rounded-2xl py-3 font-bold text-base border-2 transition ${view === k ? 'bg-navy-900 text-white border-navy-900 shadow' : 'bg-white text-navy-900 border-slate-200'}`}>
-              {k === 'train' ? '💪 Allenamenti' : '🏐 Partite'}
-            </button>
-          ))}
-        </div>
+      <div className="grid grid-cols-2 gap-2">
+      {(['train', 'match'] as const).map((k) => (
+        <button key={k} onClick={() => { setView(k); setPanel('') }}
+          className={`rounded-2xl py-3 font-bold text-base border-2 transition ${view === k ? 'bg-navy-900 text-white border-navy-900 shadow' : 'bg-white text-navy-900 border-slate-200'}`}>
+          {k === 'train' ? '💪 Allenamenti' : '🏐 Partite'}
+        </button>
+      ))}
+      </div>
+      {tab === 'stats' ? (view === 'train' ? <Attendance slots={slots} ovr={ovr} /> : <LineupStats matches={matches} />) : (<>
         {canEdit && (
           <div className="flex flex-wrap gap-2">
             {view === 'train' && <button className="btn-ghost !py-2 text-sm" onClick={() => setPanel(panel === 'slots' ? '' : 'slots')}>Allenamenti fissi</button>}
