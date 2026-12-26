@@ -27,6 +27,11 @@ export const TESTS: TestDef[] = [
   { code: 'medball_m', label: 'Lancio palla medica 3 kg', unit: 'm', sides: [''], trials: 1, better: 'up', decimals: 2, hint: 'potenza arti superiori' },
   { code: 'ankle_cm', label: 'Ankle test (piede-muro)', unit: 'cm', sides: ['dx', 'sn'], trials: 1, better: 'up', decimals: 1 },
   { code: 'backscratch_cm', label: 'Back stretch (pugni)', unit: 'cm', sides: ['dx', 'sn'], trials: 1, better: 'down', decimals: 1, hint: 'distanza tra i pugni, più basso = meglio' },
+  { code: 'squat_load_kg', label: 'Squat · carico', unit: 'kg', sides: [''], trials: 1, better: null, decimals: 1 },
+  { code: 'squat_reps', label: 'Squat · ripetizioni', unit: 'rip', sides: [''], trials: 1, better: null, decimals: 0 },
+  { code: 'squat_rpe', label: 'Squat · RPE ultima rip', unit: '1-10', sides: [''], trials: 1, better: null, decimals: 1, hint: 'facoltativo' },
+  { code: 'squat_1rm_kg', label: '1RM squat stimato', unit: 'kg', sides: [''], trials: 1, better: 'up', decimals: 1, derived: true, hint: 'Brzycki con ripetizioni in riserva da RPE' },
+  { code: 'squat_rel', label: '1RM squat / peso corporeo', unit: 'kg/kg', sides: [''], trials: 1, better: 'up', decimals: 2, derived: true },
   { code: 'height_shoes_cm', label: 'Statura con scarpe', unit: 'cm', sides: [''], trials: 1, better: null, decimals: 0 },
   { code: 'weight_shoes_kg', label: 'Peso con scarpe', unit: 'kg', sides: [''], trials: 1, better: null, decimals: 1 },
 ]
@@ -52,6 +57,11 @@ export function valueFor(results: TestResult[], code: string, side: string, base
     const h = bestOf(results, 'height_cm', ''), w = bestOf(results, 'weight_kg', '')
     return h && w ? w / (h / 100) ** 2 : null
   }
+  if (code === 'squat_1rm_kg') return squat1RM(results)
+  if (code === 'squat_rel') {
+    const r = squat1RM(results), w = bestOf(results, 'weight_kg', '')
+    return r !== null && w ? r / w : null
+  }
   if (code === 'elev_spike_cm') {
     const j = bestOf(results, 'spike_jump_cm', ''), r = baseReach ? baseReach.r1 : bestOf(results, 'reach1_cm', '')
     return j !== null && r !== null ? j - r : null
@@ -61,6 +71,18 @@ export function valueFor(results: TestResult[], code: string, side: string, base
     return j !== null && r !== null ? j - r : null
   }
   return bestOf(results, code, side)
+}
+
+/** 1RM stimato (Brzycki 1993): carico × 36 / (37 − ripetizioni).
+ *  Se c'è l'RPE dell'ultima ripetizione, si aggiungono le ripetizioni in riserva (RIR = 10 − RPE; Helms et al. 2016).
+ *  Affidabile fino a ~10 ripetizioni totali. */
+export function squat1RM(results: TestResult[]): number | null {
+  const load = bestOf(results, 'squat_load_kg', ''), reps = bestOf(results, 'squat_reps', '')
+  if (load === null || reps === null || reps < 1) return null
+  const rpe = bestOf(results, 'squat_rpe', '')
+  const rir = rpe !== null && rpe >= 5 && rpe <= 10 ? 10 - rpe : 0
+  const n = reps + rir
+  return n >= 37 ? null : load * 36 / (37 - n)
 }
 
 export const fmtVal = (v: number | null | undefined, d: number) => (v === null || v === undefined || Number.isNaN(v) ? '–' : v.toFixed(d).replace('.', ','))

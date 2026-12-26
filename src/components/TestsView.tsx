@@ -5,7 +5,7 @@ import { fmt } from '../lib/dates'
 import { ASYM, TESTS, asymClass, asymmetry, fmtVal, sideLabel, valueFor, type TestDef, type TestResult, type TestSession } from '../lib/tests'
 
 type Team = { test_session_id: string; test_code: string; side: string; avg_value: number; n: number }
-const HIDDEN = new Set(['height_shoes_cm', 'weight_shoes_kg'])
+const HIDDEN = new Set(['height_shoes_cm', 'weight_shoes_kg', 'squat_load_kg', 'squat_reps', 'squat_rpe'])
 /** per le atlete: solo il valore del primo test, senza variazioni */
 const FIXED = new Set(['height_cm', 'reach1_cm', 'reach2_cm'])
 /** test mostrati raggruppati in tabella invece che in card singole */
@@ -120,7 +120,7 @@ export default function TestsView({ athleteId, full = false }: { athleteId: stri
                 ))}
               </tbody>
             </table>
-            <p className="text-xs text-slate-400">Verde ok, giallo attenzione, rosso da segnalare. Ankle: giallo da 1,5 cm, rosso da 2 cm. Back stretch: giallo da 3 cm, rosso da 5 cm. "DX↓" = lato più limitato.</p>
+            <p className="text-xs text-slate-400">Verde ok, giallo attenzione, rosso da segnalare. Ankle: giallo da 1,5 cm, rosso da 2 cm. Back stretch: giallo da 3 cm, rosso da 5 cm (regola pratica interna). "DX↓" = lato più limitato. Nelle pallavoliste un'asimmetria della spalla che attacca è normale (adattamento al gesto). Riferimenti in Test → Analisi.</p>
           </div>
         )}
         {TESTS.filter((t) => !HIDDEN.has(t.code) && !GROUPED.has(t.code)).flatMap((t) => t.sides.map((side) => {

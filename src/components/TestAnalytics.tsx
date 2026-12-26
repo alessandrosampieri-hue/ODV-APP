@@ -8,7 +8,7 @@ import { displayName, useAthletes } from '../lib/useAthletes'
 
 const NAVY = '#0f2547', SKY = '#2f8fe0', ROSA = '#ec4f93', GREEN = '#10b981', RED = '#f43f5e', GREY = '#94a3b8', GRIDC = '#e2e8f0'
 const JUMPS = new Set(['spike_jump_cm', 'block_jump_cm', 'elev_spike_cm', 'elev_block_cm'])
-const SKIP = new Set(['height_shoes_cm', 'weight_shoes_kg', 'reach1_cm', 'reach2_cm'])
+const SKIP = new Set(['height_shoes_cm', 'weight_shoes_kg', 'reach1_cm', 'reach2_cm', 'squat_load_kg', 'squat_reps', 'squat_rpe'])
 
 interface Metric { key: string; t: TestDef; side: string; label: string }
 const METRICS: Metric[] = TESTS.filter((t) => !SKIP.has(t.code)).flatMap((t) =>
@@ -180,7 +180,7 @@ export default function TestAnalytics() {
             </tbody>
           </table>
         </div>
-        <Help><b>Δ medio</b>: di quanto è cambiata in media la squadra. <b>Effect size</b>: lo stesso cambiamento espresso in "deviazioni standard", così è confrontabile tra test diversi (sotto 0,2 trascurabile, 0,2-0,5 piccolo, 0,5-0,8 medio, oltre 0,8 grande). <b>SWC</b>: la variazione minima che consideriamo reale. <b>Migliorate/Peggiorate</b>: quante atlete hanno superato la SWC. Nella tabella: <b>DS</b> = quanto sono disperse le atlete attorno alla media; <b>CV%</b> = la DS in percentuale della media (sotto il 10% la squadra è omogenea).</Help>
+        <Help>[1, 2] <b>Δ medio</b>: di quanto è cambiata in media la squadra. <b>Effect size</b>: lo stesso cambiamento espresso in "deviazioni standard", così è confrontabile tra test diversi (sotto 0,2 trascurabile, 0,2-0,5 piccolo, 0,5-0,8 medio, oltre 0,8 grande). <b>SWC</b>: la variazione minima che consideriamo reale. <b>Migliorate/Peggiorate</b>: quante atlete hanno superato la SWC. Nella tabella: <b>DS</b> = quanto sono disperse le atlete attorno alla media; <b>CV%</b> = la DS in percentuale della media (sotto il 10% la squadra è omogenea).</Help>
       </div>
 
       <TeamOverview sessions={sessions} a={a} b={b} change={change} />
@@ -189,11 +189,16 @@ export default function TestAnalytics() {
 
       <Individual athletes={athletes} sessions={sessions} b={b} who={who} setWho={setWho} val={val} sessionStats={sessionStats} pool={pool} change={change} />
 
-      <p className="text-xs text-slate-400 leading-relaxed">
-        SWC (smallest worthwhile change) = 0,2 × deviazione standard della squadra al primo test del confronto: variazioni più piccole possono essere rumore di misura.
-        Effect size di Cohen = Δ medio / DS iniziale (0,2 piccolo · 0,5 medio · 0,8 grande). Lo z-score dice di quante DS un'atleta è sopra (+) o sotto (−) la media squadra, già girato in modo che + sia sempre "meglio".
-        Elevazioni calcolate sempre con il reach del primo test (il reach non viene rimisurato).
-      </p>
+      <div className="card text-xs text-slate-500 leading-relaxed space-y-1">
+        <div className="font-bold text-navy-900 text-sm">Riferimenti</div>
+        <p>[1] Hopkins WG (2004). How to interpret changes in an athletic performance test. <i>Sportscience</i> 8: 1-7. Batterham AM, Hopkins WG (2006). Making meaningful inferences about magnitudes. <i>Int J Sports Physiol Perform</i> 1: 50-57. (SWC = 0,2 × DS tra atlete)</p>
+        <p>[2] Cohen J (1988). <i>Statistical Power Analysis for the Behavioral Sciences</i>, 2ª ed. (effect size: 0,2 piccolo, 0,5 medio, 0,8 grande)</p>
+        <p>[3] Hoch MC, McKeon PO (2011). Normative range of weight-bearing lunge test performance asymmetry in healthy adults. <i>Manual Therapy</i> 16(5): 516-519. (asimmetria 1-2 cm nei sani; errore di misura ~0,4-0,6 cm)</p>
+        <p>[4] Challoumas D et al. (2017). The volleyball athlete's shoulder: biomechanical adaptations and injury associations. <i>Sports Biomechanics</i> 16(2): 220-237.</p>
+        <p>[5] Back stretch: soglie di asimmetria (3 / 5 cm) = regola pratica interna, non validata. Per l'FMS shoulder mobility si usa un indice di simmetria &gt;10% sul punteggio: Uysal GE, Baydemir B (2026). <i>Scientific Reports</i>, doi 10.1038/s41598-026-35725-w.</p>
+        <p>[6] Brzycki M (1993). Strength testing: predicting a one-rep max from reps-to-fatigue. <i>JOPERD</i> 64(1): 88-90. Helms ER et al. (2016). Application of the repetitions in reserve-based RPE scale for resistance training. <i>Strength Cond J</i> 38(4): 42-49. (1RM = carico × 36 / (37 − (rip + RIR)), RIR = 10 − RPE; affidabile fino a ~10 ripetizioni)</p>
+        <p>Note di calcolo: elevazioni sempre con il reach del primo test; nei salti e nelle elevazioni sono escluse le libere; lo z-score è girato in modo che + sia sempre "meglio".</p>
+      </div>
     </div>
   )
 }
@@ -233,7 +238,7 @@ function AsymTable({ athletes, sessions, b, results }: { athletes: Profile[]; se
       <p className="text-sm text-slate-600">
         {Object.values(ASYM).map((t, i) => <span key={t.label} className="mr-4">{t.label}: <b className="text-rose-600">{count(i, 'flag')}</b> da segnalare, <b className="text-amber-600">{count(i, 'warn')}</b> in attenzione</span>)}
       </p>
-      <Help>Per ogni atleta la differenza assoluta tra destra e sinistra; in grassetto il lato più limitato (ankle: distanza minore dal muro; back stretch: pugni più distanti). <b>Ankle test</b>: nei soggetti sani la differenza tra i lati è di solito 1-2 cm e l'errore di misura è circa 0,5 cm, quindi giallo da 1,5 cm e rosso da 2 cm. <b>Back stretch</b>: in letteratura non c'è una soglia validata in cm. Ho messo giallo da 3 e rosso da 5 cm come regola pratica, e in pallavolo un po' di asimmetria della spalla che attacca è attesa. Il rosso non è una diagnosi: segnala chi ricontrollare.</Help>
+      <Help>Per ogni atleta la differenza assoluta tra destra e sinistra; in grassetto il lato più limitato (ankle: distanza minore dal muro; back stretch: pugni più distanti). <b>Ankle test</b>: nei soggetti sani la differenza tra i lati è di solito 1-2 cm e l'errore di misura è circa 0,5 cm, quindi giallo da 1,5 cm e rosso da 2 cm [3]. <b>Back stretch</b>: in letteratura non c'è una soglia validata in cm, quindi giallo da 3 e rosso da 5 cm sono una <b>regola pratica interna</b> [5]. Nelle pallavoliste un'asimmetria della spalla che attacca è <b>normale</b>: è un adattamento al gesto ripetuto (meno rotazione interna e un po' più di rotazione esterna dal lato dominante), e nella pallavolo non risulta legato a dolore o infortunio [4]. Il colore segnala, la valutazione resta del preparatore.</Help>
     </div>
   )
 }
